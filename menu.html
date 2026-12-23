@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Menu</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="common.js"></script>
+<style>
+body{padding-bottom:170px}
+.hero{background:var(--brand);color:var(--ink);padding:26px 18px 30px;border-radius:0 0 28px 28px}
+.hero .in{max-width:640px;margin:0 auto;display:flex;align-items:center;gap:14px}
+.logo{width:68px;height:68px;border-radius:20px;object-fit:cover;background:#fff;flex:none}
+.cafename{font-size:24px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+.chip{display:inline-block;margin-top:6px;background:rgba(255,255,255,.2);padding:3px 12px;border-radius:99px;font-size:13px;font-weight:700}
+.main{max-width:640px;margin:0 auto;padding:0 16px}
+.find{position:sticky;top:0;z-index:5;background:var(--bg);padding:14px 0 8px}
+.find input{border-radius:99px;padding-left:16px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:10px 0 2px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.cats button{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 16px;font-weight:700;color:var(--mut)}
+.cats button.on{background:var(--brand);color:var(--ink);border-color:var(--brand)}
+.cat{margin:22px 0 10px;font-size:18px;font-weight:800;letter-spacing:-.01em}
+.mi{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid var(--line);border-radius:18px;padding:12px;margin-bottom:10px}
+.mi img{width:92px;height:92px;object-fit:cover;border-radius:14px;background:var(--soft);flex:none}
+.mi .mb{flex:1;min-width:0}
+.mi .nm{font-weight:700;font-size:16px;line-height:1.25}
+.mi .pr{font-weight:800;margin-top:4px;color:var(--brand)}
+.mi .ac{flex:none}
+.mi.off{opacity:.55}
+.so{font-size:13px;color:var(--mut);font-weight:600}
+.add{padding:9px 20px;border-radius:99px}
+.step{display:flex;align-items:center;gap:8px;background:var(--soft);border-radius:99px;padding:3px}
+.step button{width:34px;height:34px;border:0;border-radius:50%;background:var(--brand);color:var(--ink);font-size:19px;font-weight:700}
+.step span{min-width:18px;text-align:center;font-weight:800}
+.vd{display:inline-block;width:13px;height:13px;border:1.5px solid #177245;border-radius:3px;position:relative;margin-right:6px;vertical-align:-1px}
+.vd::after{content:'';position:absolute;inset:2px;border-radius:50%;background:#177245}
+.vd.nonveg{border-color:#b42318}.vd.nonveg::after{background:#b42318}
+
+/* floating cart: raised above the bottom so hosting badges (like "Powered by Netlify") never cover it */
+.pill{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));max-width:608px;margin:0 auto;background:var(--brand);color:var(--ink);border-radius:18px;padding:12px 14px 12px 18px;display:flex;justify-content:space-between;align-items:center;z-index:20;box-shadow:0 10px 30px rgba(28,22,36,.28)}
+.pill b{font-size:16px}.pill span{opacity:.85;margin-left:8px}
+
+.line{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.tot{display:flex;justify-content:space-between;font-size:19px;margin:16px 0}
+.banner{background:var(--soft);border-radius:14px;padding:11px 14px;margin:12px 0;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.closed{background:#fff3cf;color:#5c4200;border-radius:14px;padding:12px 14px;margin:12px 0;font-weight:600}
+.big{font-size:30px;font-weight:800;letter-spacing:-.02em;margin-bottom:4px}
+.steps{display:flex;gap:6px;margin:18px 0}
+.steps .s{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:var(--bg);color:var(--mut);font-size:13px;font-weight:600}
+.steps .s.on{background:var(--brand);color:var(--ink);font-weight:800}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+</style>
+</head>
+<body>
+<header class="hero hidden" id="top"><div class="in">
+  <img id="logo" class="logo hidden" alt="">
+  <div><div id="cafename" class="cafename"></div><span id="tbl" class="chip hidden"></span></div>
+</div></header>
+
+<div class="main">
+  <div id="banner" class="banner hidden"></div>
+  <div id="closed" class="closed hidden"></div>
+  <div class="find hidden" id="find">
+    <input id="search" type="search" placeholder="Search the menu" aria-label="Search the menu">
+    <div id="cats" class="cats"></div>
+  </div>
+  <div id="menu"><p class="empty">Loading menu...</p></div>
+</div>
+
+<div id="bar" class="pill hidden">
+  <div><b id="bcount"></b><span id="btotal"></span></div>
+  <button class="btn light" id="viewcart">View order</button>
+</div>
+
+<div id="sheet" class="overlay hidden"><div class="panel">
+  <div class="ph"><b>Your order</b><button class="x" id="close" aria-label="Close">✕</button></div>
+  <div id="lines"></div>
+  <label for="tsel">Table or room</label>
+  <select id="tsel"></select>
+  <label for="cust">Your name (optional)</label>
+  <input id="cust" autocomplete="name">
+  <label for="note">Note for the kitchen (optional)</label>
+  <textarea id="note" rows="2" placeholder="Less sugar, extra spicy..."></textarea>
+  <div class="tot"><span>Total</span><b id="gt"></b></div>
+  <div id="cerr" class="err hidden"></div>
+  <button class="btn full" id="place" style="margin-top:12px">Place order</button>
+</div></div>
+
+<div id="status" class="overlay hidden"><div class="panel">
+  <div class="ph"><b>Order status</b><button class="x" id="sclose" aria-label="Close">✕</button></div>
+  <div id="sbody"></div>
+  <button class="btn ghost full" id="more" style="margin-top:12px">Order more</button>
+</div></div>
+
+<script>
+const q = new URLSearchParams(location.search);
+const cid = q.get('c');
+let table = q.get('t') || '', room = q.get('r') || '';
+let cafe = null, items = [], cart = {}, unsub = null, cat = 'All', term = '';
+const cafeRef = () => db.collection('cafes').doc(cid || 'x');
+
+function fail(m){ $('menu').innerHTML = `<div class="err">${esc(m)}</div>`; }
+
+cafeRef().onSnapshot(s => {
+  if(!s.exists){ fail('This cafe was not found. Please scan the QR code again.'); return; }
+  const first = !cafe;
+  cafe = s.data();
+  if(first){
+    applyTheme(cafe.color || '#3b1f4a');
+    document.title = cafe.name + ' - Menu';
+    $('cafename').textContent = cafe.name;
+    if(cafe.logo){ $('logo').src = cafe.logo; $('logo').classList.remove('hidden'); }
+    if(room){ $('tbl').textContent = 'Room ' + room + ' · Room service'; $('tbl').classList.remove('hidden'); }
+    else if(table){ $('tbl').textContent = 'Table ' + table; $('tbl').classList.remove('hidden'); }
+    $('top').classList.remove('hidden'); $('find').classList.remove('hidden');
+    checkLast();
+  }
+  render();
+}, e => fail('Could not load this cafe. ' + e.message));
+
+cafeRef().collection('items').onSnapshot(snap => {
+  items = snap.docs.map(d => ({id: d.id, ...d.data()}));
+  for(const id of Object.keys(cart)){ if(!items.find(i => i.id === id && i.available)) delete cart[id]; }
+  render();
+}, () => {});
+
+$('search').oninput = e => { term = e.target.value.trim().toLowerCase(); render(); };
+$('cats').onclick = e => { const b = e.target.closest('button'); if(b){ cat = b.dataset.c; render(); } };
+
+function render(){
+  if(!cafe) return;
+  const open = canOrder(cafe);
+  const cl = $('closed');
+  if(!open){
+    cl.textContent = cafe.accepting === false ? 'The cafe is not taking orders right now. You can still look at the menu.' : 'Ordering is not available at the moment. You can still look at the menu.';
+    cl.classList.remove('hidden');
+  }else cl.classList.add('hidden');
+
+  const cats = [...new Set(items.map(i => i.cat).filter(Boolean))].sort();
+  if(cat !== 'All' && !cats.includes(cat)) cat = 'All';
+  $('cats').innerHTML = cats.length ? ['All', ...cats].map(c => `<button data-c="${esc(c)}" class="${c === cat ? 'on' : ''}">${esc(c)}</button>`).join('') : '';
+  $('cats').classList.toggle('hidden', !cats.length);
+
+  const list = items.filter(i => (cat === 'All' || i.cat === cat) && (!term || i.name.toLowerCase().includes(term)))
+    .sort((a, b) => (b.available - a.available) || a.name.localeCompare(b.name));
+  const hasCat = cats.length > 0, groups = {};
+  list.forEach(i => (groups[i.cat || (hasCat ? 'Others' : 'Menu')] = groups[i.cat || (hasCat ? 'Others' : 'Menu')] || []).push(i));
+  $('menu').innerHTML = Object.entries(groups).map(([g, ix]) =>
+    (hasCat ? `<h3 class="cat">${esc(g)}</h3>` : '') + ix.map(it => {
+      const n = cart[it.id] || 0;
+      const act = !it.available ? '<span class="so">Sold out</span>'
+        : !open ? ''
+        : n ? `<div class="step"><button data-a="-" data-i="${it.id}" aria-label="Remove one">−</button><span>${n}</span><button data-a="+" data-i="${it.id}" aria-label="Add one">+</button></div>`
+        : `<button class="btn add" data-a="+" data-i="${it.id}">Add</button>`;
+      return `<div class="mi ${it.available ? '' : 'off'}">${it.photo ? `<img src="${esc(it.photo)}" alt="" loading="lazy" onerror="this.remove()">` : ''}<div class="mb"><div class="nm">${it.veg ? `<span class="vd ${it.veg}"></span>` : ''}${esc(it.name)}</div><div class="pr">₹${it.price}</div></div><div class="ac">${act}</div></div>`;
+    }).join('')
+  ).join('') || `<p class="empty">${items.length ? 'Nothing matches your search.' : 'The menu is empty right now.'}</p>`;
+  updateBar();
+}
+$('menu').onclick = e => {
+  const b = e.target.closest('button[data-a]'); if(!b) return;
+  change(b.dataset.i, b.dataset.a === '+' ? 1 : -1);
+};
+function change(id, d){
+  cart[id] = Math.max(0, (cart[id] || 0) + d);
+  if(!cart[id]) delete cart[id];
+  render();
+  if(!$('sheet').classList.contains('hidden')) renderCart();
+}
+function lines(){
+  return Object.entries(cart).map(([id, qty]) => {
+    const it = items.find(x => x.id === id && x.available);
+    return it && {id, name: it.name, price: it.price, qty};
+  }).filter(Boolean);
+}
+const totalOf = L => L.reduce((s, l) => s + l.price * l.qty, 0);
+function updateBar(){
+  const L = lines(), c = L.reduce((s, l) => s + l.qty, 0);
+  $('bar').classList.toggle('hidden', !c || !canOrder(cafe));
+  $('bcount').textContent = c + (c === 1 ? ' item' : ' items');
+  $('btotal').textContent = '₹' + totalOf(L);
+}
+
+/* cart sheet */
+$('viewcart').onclick = () => { renderCart(); $('sheet').classList.remove('hidden'); };
+$('close').onclick = () => $('sheet').classList.add('hidden');
+function renderCart(){
+  const L = lines();
+  if(!L.length){ $('sheet').classList.add('hidden'); return; }
+  $('lines').innerHTML = L.map(l => `<div class="line"><div><b>${esc(l.name)}</b><div class="mut">₹${l.price} × ${l.qty}</div></div><div class="step"><button data-n="${l.id}" data-d="-1" aria-label="Remove one">−</button><span>${l.qty}</span><button data-n="${l.id}" data-d="1" aria-label="Add one">+</button></div></div>`).join('');
+  $('gt').textContent = '₹' + totalOf(L);
+  const keep = $('tsel').value || (room ? 'r:' + room : table ? 't:' + table : '');
+  const T = Array.from({length: cafe.tables || 0}, (_, i) => `<option value="t:${i + 1}">Table ${i + 1}</option>`).join('');
+  const R = (cafe.rooms || []).map(r => `<option value="r:${esc(r)}">Room ${esc(r)}</option>`).join('');
+  $('tsel').innerHTML = '<option value="">Select your table or room</option>' + (T ? `<optgroup label="Dining tables">${T}</optgroup>` : '') + (R ? `<optgroup label="Hotel rooms (room service)">${R}</optgroup>` : '');
+  $('tsel').value = keep;
+}
+$('lines').onclick = e => {
+  const b = e.target.closest('button[data-n]'); if(!b) return;
+  change(b.dataset.n, parseInt(b.dataset.d, 10));
+};
+
+$('place').onclick = async () => {
+  const L = lines(), sel = $('tsel').value, kind = sel.startsWith('r:') ? 'room' : 'table', spot = sel.slice(2);
+  const err = $('cerr'); err.classList.add('hidden');
+  if(!L.length) return;
+  if(!sel){ err.textContent = 'Please select your table or room.'; err.classList.remove('hidden'); return; }
+  const btn = $('place'); btn.disabled = true; btn.textContent = 'Placing order...';
+  try{
+    const ref = await cafeRef().collection('orders').add({
+      kind, spot, table: kind === 'table' ? Number(spot) || 0 : 0, name: $('cust').value.trim(), note: $('note').value.trim(),
+      items: L.map(l => ({name: l.name, price: l.price, qty: l.qty})), total: totalOf(L), status: 'new',
+      no: String(Date.now()).slice(-4), createdAt: now()
+    });
+    localStorage.setItem('last_' + cid, ref.id);
+    if(kind === 'room'){ room = spot; table = ''; } else { table = spot; room = ''; }
+    $('tbl').textContent = kind === 'room' ? 'Room ' + spot + ' · Room service' : 'Table ' + spot; $('tbl').classList.remove('hidden');
+    cart = {}; $('note').value = ''; render();
+    $('sheet').classList.add('hidden');
+    track(ref.id);
+  }catch(e){
+    err.textContent = 'Order could not be placed. The cafe may have paused orders. Please try again.'; err.classList.remove('hidden');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Place order';
+  }
+};
+
+/* order tracking */
+function waLink(o){
+  const txt = `*New order #${o.no}*\n${spotLabel(o)}${o.kind === 'room' ? ' (room service)' : ''}\n` + o.items.map(i => `${i.qty} x ${i.name} = ₹${i.price * i.qty}`).join('\n') + `\nTotal: ₹${o.total}` + (o.name ? `\nName: ${o.name}` : '') + (o.note ? `\nNote: ${o.note}` : '');
+  return 'https://wa.me/' + waNumber(cafe.phone) + '?text=' + encodeURIComponent(txt);
+}
+function track(id){
+  $('status').classList.remove('hidden');
+  if(unsub) unsub();
+  unsub = cafeRef().collection('orders').doc(id).onSnapshot(s => {
+    if(!s.exists) return;
+    const o = s.data(), st = ['new', 'preparing', 'served'].indexOf(o.status);
+    $('sbody').innerHTML = `<div class="big">Order #${esc(o.no)}</div><div class="mut">${esc(spotLabel(o))}${o.kind === 'room' ? ' · Room service' : ''} · ₹${o.total}</div>
+      ${o.status === 'cancelled' ? '<div class="err">This order was cancelled by the cafe.</div>' :
+      `<div class="steps">${['Received', 'Preparing', 'Served'].map((l, i) => `<div class="s ${i <= st ? 'on' : ''}">${l}</div>`).join('')}</div>`}
+      ${o.items.map(i => `<div class="line"><span>${i.qty} × ${esc(i.name)}</span><span>₹${i.price * i.qty}</span></div>`).join('')}
+      ${cafe && waNumber(cafe.phone).length >= 11 && o.status !== 'cancelled' ? `<a class="wa" target="_blank" rel="noopener" href="${waLink(o)}">Send order details on WhatsApp</a><div class="hint" style="text-align:center">Optional. It helps the staff see your order faster.</div>` : ''}`;
+  });
+}
+$('sclose').onclick = $('more').onclick = () => { $('status').classList.add('hidden'); if(unsub){ unsub(); unsub = null; } };
+
+async function checkLast(){
+  const id = localStorage.getItem('last_' + cid); if(!id) return;
+  try{
+    const s = await cafeRef().collection('orders').doc(id).get();
+    if(!s.exists) return;
+    const o = s.data(), t = toDate(o.createdAt) || new Date();
+    if(['served', 'cancelled'].includes(o.status) || Date.now() - t > 4 * 3600e3) return;
+    $('banner').innerHTML = `<span>Order #${esc(o.no)} is in progress</span><button class="btn sm" id="trk">Track</button>`;
+    $('banner').classList.remove('hidden');
+    $('trk').onclick = () => track(id);
+  }catch(e){}
+}
+</script>
+</body>
+</html>

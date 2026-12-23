@@ -1,0 +1,52 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    // The main admin is the account admin@orderfood.app (username "admin").
+    // Create that account yourself in Firebase console BEFORE opening the site to others.
+    function isSuper() { return signedIn() && request.auth.token.email == 'admin@orderfood.app'; }
+    function cafeData(id) { return get(/databases/$(database)/documents/cafes/$(id)).data; }
+    function isOwner(id) { return signedIn() && cafeData(id).ownerUid == request.auth.uid; }
+    // customers may order only while the cafe is on trial or approved, not paused, and accepting orders
+    function live(id) {
+      let c = cafeData(id);
+      return c.blocked != true && c.accepting != false && (c.approved == true || request.time < c.trialEnds);
+    }
+
+    match /cafes/{cafeId} {
+      allow get: if true;
+      allow list: if isSuper() || (signedIn() && resource.data.ownerUid == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.approved == false
+        && request.resource.data.blocked == false
+        && request.resource.data.trialEnds <= request.time + duration.value(121, 'h')
+        && (!('rooms' in request.resource.data) || request.resource.data.rooms.size() <= 500);
+
+      allow update: if isSuper()
+        || (signedIn() && resource.data.ownerUid == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+               .hasOnly(['name', 'tables', 'rooms', 'phone', 'logo', 'color', 'accepting'])
+            && (!('rooms' in request.resource.data) || request.resource.data.rooms.size() <= 500));
+
+      allow delete: if isSuper();
+
+      match /items/{itemId} {
+        allow read: if true;
+        allow write: if isSuper() || isOwner(cafeId);
+      }
+
+      match /orders/{orderId} {
+        allow get: if true;
+        allow list: if isSuper() || isOwner(cafeId);
+        allow create: if live(cafeId)
+          && request.resource.data.status == 'new'
+          && request.resource.data.items.size() <= 40;
+        allow update: if (isSuper() || isOwner(cafeId))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      }
+    }
+  }
+}

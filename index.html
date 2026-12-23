@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OrderFood - QR menu, table ordering and room service</title>
+<meta name="description" content="QR menu and ordering for cafes, restaurants and hotels. Table ordering, room service, live orders with voice alert and WhatsApp.">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="common.js"></script>
+<style>
+html{scroll-behavior:smooth}
+.hero{background:radial-gradient(60% 70% at 85% 15%,rgba(242,169,0,.22),transparent 60%),var(--brand);color:#fff;border-radius:0 0 44px 44px;padding-bottom:56px}
+.nav{display:flex;align-items:center;gap:22px;max-width:1120px;margin:0 auto;padding:18px 20px}
+.mark{font-weight:800;font-size:22px;letter-spacing:-.03em;color:#fff;text-decoration:none;margin-right:auto}
+.nav .links{display:flex;gap:22px}
+.nav .links a{color:rgba(255,255,255,.82);text-decoration:none;font-weight:600;font-size:14px}
+.nav .links a:hover{color:#fff}
+.hero-in{max-width:1120px;margin:0 auto;padding:30px 20px 0;display:grid;grid-template-columns:1.05fr .95fr;gap:36px;align-items:center}
+.eyebrow{display:inline-block;background:rgba(255,255,255,.14);padding:6px 14px;border-radius:99px;font-size:13px;font-weight:700;margin-bottom:18px}
+.hero h1{font-size:clamp(38px,6vw,64px);line-height:1.02;letter-spacing:-.04em;font-weight:800}
+.hero h1 em{font-style:normal;color:var(--accent)}
+.hero .sub{font-size:18px;line-height:1.55;color:rgba(255,255,255,.82);margin:20px 0 26px;max-width:520px}
+.cta{display:flex;gap:10px;flex-wrap:wrap}
+.btn.lg{padding:15px 24px;font-size:16px;border-radius:14px}
+.btn.outl{background:transparent;border:1.5px solid rgba(255,255,255,.45);color:#fff}
+.trust{display:flex;gap:18px;flex-wrap:wrap;margin-top:22px;font-size:13px;color:rgba(255,255,255,.75);font-weight:600}
+.trust span::before{content:'✓';color:var(--accent);margin-right:6px;font-weight:800}
+
+/* phone mockup */
+.visual{position:relative;display:grid;place-items:center;min-height:470px}
+.phone{width:262px;background:#fff;color:var(--txt);border-radius:36px;border:8px solid #17101d;overflow:hidden;box-shadow:0 36px 70px rgba(0,0,0,.4);padding-bottom:16px;position:relative;z-index:1}
+.ph-top{background:#d9480f;color:#fff;padding:18px 14px 16px;display:flex;align-items:center;gap:10px;border-radius:0 0 18px 18px}
+.ph-top i{width:34px;height:34px;border-radius:12px;background:#fff;display:block;flex:none}
+.ph-top b{display:block;font-size:15px;line-height:1.1}
+.ph-top small{font-size:11px;background:rgba(255,255,255,.25);padding:1px 8px;border-radius:99px}
+.ph-chips{display:flex;gap:6px;padding:12px 12px 6px}
+.ph-chips i{font-style:normal;font-size:11px;font-weight:700;border:1.5px solid var(--line);border-radius:99px;padding:3px 10px;color:var(--mut)}
+.ph-chips i.on{background:#d9480f;color:#fff;border-color:#d9480f}
+.ph-item{display:flex;gap:10px;align-items:center;margin:8px 12px;border:1px solid var(--line);border-radius:14px;padding:8px}
+.ph-item .im{width:46px;height:46px;border-radius:11px;flex:none}
+.ph-item b{font-size:13px;display:block}
+.ph-item small{color:#d9480f;font-weight:800;font-size:12px}
+.ph-item em{margin-left:auto;font-style:normal;background:#d9480f;color:#fff;font-size:11px;font-weight:800;padding:5px 11px;border-radius:99px}
+.c1{background:linear-gradient(135deg,#f2a900,#e86f3c)}.c2{background:linear-gradient(135deg,#7a4a2b,#c28a5a)}.c3{background:linear-gradient(135deg,#2f9e44,#a9d96c)}
+.ph-pill{margin:12px 12px 0;background:#d9480f;color:#fff;border-radius:14px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800}
+.ph-pill span{background:#fff;color:#1c1624;border-radius:9px;padding:5px 10px}
+.qrfloat{position:absolute;left:-6px;bottom:44px;background:#fff;color:var(--txt);border-radius:18px;padding:12px 12px 10px;text-align:center;transform:rotate(-6deg);box-shadow:0 18px 40px rgba(0,0,0,.35);z-index:2}
+.qrfloat b{display:block;font-size:15px;margin-top:6px}
+.qrfloat small{font-size:11px;color:var(--mut)}
+.orderfloat{position:absolute;right:-4px;top:54px;background:var(--accent);color:#1c1624;border-radius:16px;padding:11px 16px;transform:rotate(4deg);box-shadow:0 18px 40px rgba(0,0,0,.3);z-index:2;font-size:13px}
+.orderfloat b{display:block;font-size:15px}
+
+/* sections */
+.sec{max-width:1120px;margin:0 auto;padding:72px 20px 0}
+.sec h2{font-size:clamp(28px,4vw,40px);letter-spacing:-.03em;line-height:1.1;font-weight:800;color:var(--brand);max-width:620px}
+.sec .lead{color:var(--mut);font-size:17px;margin:12px 0 30px;max-width:560px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.f{background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}
+.f .ic{width:46px;height:46px;border-radius:14px;background:var(--soft);display:grid;place-items:center;margin-bottom:14px}
+.f .ic svg{width:24px;height:24px;stroke:var(--brand);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.f.hot{background:var(--brand);color:#fff;border-color:var(--brand)}
+.f.hot .ic{background:rgba(255,255,255,.16)}.f.hot .ic svg{stroke:var(--accent)}
+.f.hot p{color:rgba(255,255,255,.8)}
+.f h3{font-size:18px;margin-bottom:6px}
+.f p{color:var(--mut);font-size:14.5px}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;counter-reset:s}
+.st{counter-increment:s;background:#fff;border:1px solid var(--line);border-radius:20px;padding:22px}
+.st::before{content:counter(s);display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--accent);font-weight:800;margin-bottom:14px}
+.st h3{font-size:18px;margin-bottom:6px}.st p{color:var(--mut);font-size:14.5px}
+.band{max-width:1120px;margin:72px auto 0;padding:0 20px}
+.band>div{background:var(--accent);border-radius:28px;padding:38px 34px;display:flex;gap:24px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.band h2{font-size:clamp(26px,3.6vw,36px);letter-spacing:-.03em;line-height:1.1;font-weight:800;max-width:520px}
+.band p{margin-top:8px;max-width:520px}
+.band .btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn.dark{background:#1c1624;color:#fff}.btn.white{background:#fff;color:#1c1624}
+
+/* auth */
+#start{scroll-margin-top:20px}
+.authwrap{max-width:480px;margin:28px auto 0}
+.authcard{padding:24px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--bg);border-radius:12px;padding:4px;margin-bottom:6px}
+.seg button{border:0;background:none;padding:10px;border-radius:9px;font-weight:700;color:var(--mut)}
+.seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.seg.small button{padding:8px;font-size:14px}
+
+/* footer */
+footer{background:var(--brand);color:#fff;margin-top:80px;border-radius:44px 44px 0 0;padding:48px 20px 28px}
+.fin{max-width:1120px;margin:0 auto;display:grid;grid-template-columns:1.2fr 1fr;gap:30px}
+footer h2{font-size:28px;letter-spacing:-.03em;font-weight:800}
+footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
+.cl{display:grid;gap:10px;align-content:start}
+.cl a{display:flex;align-items:center;gap:12px;background:rgba(255,255,255,.1);border-radius:14px;padding:13px 16px;color:#fff;text-decoration:none;font-weight:700}
+.cl a:hover{background:rgba(255,255,255,.18)}
+.cl small{display:block;font-weight:500;opacity:.75;font-size:12px}
+.copy{max-width:1120px;margin:30px auto 0;border-top:1px solid rgba(255,255,255,.15);padding-top:16px;font-size:13px;color:rgba(255,255,255,.6)}
+
+@media(max-width:900px){
+  .hero-in{grid-template-columns:1fr}.visual{min-height:440px}
+  .grid,.steps3{grid-template-columns:1fr 1fr}.fin{grid-template-columns:1fr}
+  .nav .links{display:none}
+}
+@media(max-width:600px){.grid,.steps3{grid-template-columns:1fr}.qrfloat{left:0}.orderfloat{right:0}.band>div{padding:28px 22px}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <nav class="nav">
+    <a class="mark" href="#top" id="top">OrderFood</a>
+    <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#contact">Contact</a></div>
+    <a id="navLink" class="btn accent sm" href="#start" data-mode="login">Log in</a>
+  </nav>
+
+  <div class="hero-in">
+    <div>
+      <span class="eyebrow">For cafes, restaurants and hotels</span>
+      <h1>Menu on every table. <em>And in every room.</em></h1>
+      <p class="sub">Guests scan a QR code and order. Your kitchen gets it live, with a spoken "New order" alert and the details on WhatsApp. You change the menu from your phone.</p>
+      <div class="cta">
+        <a class="btn accent lg" href="#start" data-mode="sign">Start 5-day free trial</a>
+        <a class="btn outl lg" href="#start" data-mode="login">Log in</a>
+      </div>
+      <div class="trust"><span>No card needed</span><span>Setup in 2 minutes</span><span>Works on any phone</span></div>
+    </div>
+
+    <div class="visual" aria-hidden="true">
+      <div class="phone">
+        <div class="ph-top"><i></i><div><b>Chai Point</b><small>Table 4</small></div></div>
+        <div class="ph-chips"><i class="on">All</i><i>Coffee</i><i>Snacks</i></div>
+        <div class="ph-item"><div class="im c1"></div><div><b>Cold Coffee</b><small>₹120</small></div><em>Add</em></div>
+        <div class="ph-item"><div class="im c2"></div><div><b>Masala Chai</b><small>₹40</small></div><em>Add</em></div>
+        <div class="ph-item"><div class="im c3"></div><div><b>Veg Sandwich</b><small>₹90</small></div><em>Add</em></div>
+        <div class="ph-pill"><b>2 items · ₹210</b><span>View order</span></div>
+      </div>
+      <div class="qrfloat"><div id="heroQr"></div><b>Table 4</b><small>Scan to order</small></div>
+      <div class="orderfloat"><b>New order</b>Room 204 · 3 items</div>
+    </div>
+  </div>
+</header>
+
+<section class="sec" id="features">
+  <h2>Everything a busy counter needs</h2>
+  <p class="lead">Simple for guests, quick for your staff, and nothing to install.</p>
+  <div class="grid">
+    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h3M20 17v4"/></svg></div><h3>A QR for every table</h3><p>Print one per table. The table number comes along with each order, so nobody has to ask.</p></div>
+    <div class="f hot"><div class="ic"><svg viewBox="0 0 24 24"><path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7M3 18v2M21 18v2M3 15h18M7 9V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2"/></svg></div><h3>Room service for hotels</h3><p>Add your room numbers and every room gets its own QR. Orders arrive as "Room 204".</p></div>
+    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg></div><h3>Menu you control</h3><p>Add items, photos and prices from your dashboard. Mark sold out in one tap, guests see it instantly.</p></div>
+    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></div><h3>Voice alert for new orders</h3><p>Your dashboard rings and says "New order" the moment one comes in. It repeats until you accept it.</p></div>
+    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><path d="M21 12a8.5 8.5 0 0 1-12.6 7.4L3 21l1.6-5.2A8.5 8.5 0 1 1 21 12z"/></svg></div><h3>Order details on WhatsApp</h3><p>Guests can send the order summary to your WhatsApp number in one tap.</p></div>
+    <div class="f"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18 4 4 0 0 0 0-8 4 4 0 0 1 0-10"/></svg></div><h3>Your logo, your colours</h3><p>The guest menu takes its colours from your logo, so it looks like your own app.</p></div>
+  </div>
+</section>
+
+<section class="sec" id="how">
+  <h2>Live in three steps</h2>
+  <p class="lead">You can be taking orders in about ten minutes.</p>
+  <div class="steps3">
+    <div class="st"><h3>Create your account</h3><p>Name, WhatsApp number, tables or rooms and your logo.</p></div>
+    <div class="st"><h3>Add your menu</h3><p>Add items and photos in the dashboard, or import an existing Google Sheet.</p></div>
+    <div class="st"><h3>Print the QR codes</h3><p>Stick them on tables and in rooms. Orders show up on your screen.</p></div>
+  </div>
+</section>
+
+<div class="band"><div>
+  <div><h2>Try everything free for 5 days</h2><p>After the trial, your account continues once we approve it. Talk to us for plans and pricing.</p></div>
+  <div class="btns">
+    <a class="btn dark lg" href="tel:+918386825945">Call 8386825945</a>
+    <a class="btn white lg" href="https://wa.me/918386825945?text=Hi%2C%20I%20want%20to%20know%20about%20OrderFood" target="_blank" rel="noopener">WhatsApp us</a>
+  </div>
+</div></div>
+
+<section class="sec" id="start">
+  <h2 style="margin:0 auto;text-align:center">Start your free trial</h2>
+  <p class="lead" style="margin:10px auto 0;text-align:center">Already registered? Log in on the first tab.</p>
+  <div class="authwrap"><div class="card authcard">
+    <div class="seg"><button id="tLogin" class="on" type="button">Log in</button><button id="tSign" type="button">Start free trial</button></div>
+
+    <form id="fLogin">
+      <label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" required>
+      <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+      <div id="lerr" class="err hidden"></div>
+      <button class="btn full" id="lgo" style="margin-top:18px">Log in</button>
+    </form>
+
+    <form id="fSign" class="hidden">
+      <label>I run a</label>
+      <div class="seg small"><button type="button" id="bCafe" class="on">Cafe / restaurant</button><button type="button" id="bHotel">Hotel</button></div>
+      <label for="cn" id="cnl">Cafe / restaurant name</label><input id="cn" required placeholder="e.g. Chai Point">
+      <div class="two">
+        <div><label for="su">Username</label><input id="su" autocomplete="username" autocapitalize="none" required placeholder="chaipoint"></div>
+        <div><label for="sp">Password</label><input id="sp" type="password" autocomplete="new-password" minlength="8" required></div>
+      </div>
+      <div class="hint">Username: 3-20 letters, numbers, dot, dash or underscore. Password: at least 8 characters.</div>
+      <label for="ph">Your WhatsApp number</label><input id="ph" type="tel" required placeholder="98765 43210">
+      <div class="hint">Guests can send their order details to this number.</div>
+
+      <div id="cafeFields"><label for="tb">Number of tables</label><input id="tb" type="number" min="1" max="200" placeholder="10"></div>
+      <div id="hotelFields" class="hidden">
+        <label for="rm">Room numbers</label><textarea id="rm" rows="2" placeholder="101-120, 201-220, Suite-1"></textarea>
+        <div class="hint">Use ranges or a comma separated list. Each room gets its own QR for room service.</div>
+        <label for="tb2">Restaurant tables (optional)</label><input id="tb2" type="number" min="0" max="200" placeholder="0">
+      </div>
+
+      <label for="lg">Logo (optional)</label><input id="lg" type="file" accept="image/*">
+      <div class="hint">Your menu colours are taken from the logo.</div>
+      <label for="cl">Menu colour (used when there is no logo)</label><input id="cl" type="color" value="#3b1f4a">
+      <div id="serr" class="err hidden"></div>
+      <button class="btn accent full" id="sgo" style="margin-top:18px">Create account and start free trial</button>
+    </form>
+  </div></div>
+</section>
+
+<footer id="contact">
+  <div class="fin">
+    <div><h2>Want to buy or need help?</h2><p>Call, message or email us. We will help you set up your cafe or hotel and answer any question about plans.</p></div>
+    <div class="cl">
+      <a href="tel:+918386825945"><span>Call<small>8386825945</small></span></a>
+      <a href="https://wa.me/918386825945?text=Hi%2C%20I%20want%20to%20know%20about%20OrderFood" target="_blank" rel="noopener"><span>WhatsApp<small>8386825945</small></span></a>
+      <a href="mailto:jainritik0021@gmail.com"><span>Email<small>jainritik0021@gmail.com</small></span></a>
+    </div>
+  </div>
+  <div class="copy">© OrderFood. QR menu and ordering for cafes, restaurants and hotels.</div>
+</footer>
+
+<script>
+const show = (el, m) => { el.textContent = m; el.classList.remove('hidden'); };
+new QRCode($('heroQr'), {text: location.href.split('#')[0], width: 92, height: 92, correctLevel: QRCode.CorrectLevel.M});
+
+auth.onAuthStateChanged(u => {
+  if(u){ const n = $('navLink'); n.textContent = 'Open dashboard'; n.href = isSuperUser(u) ? 'super.html' : 'dashboard.html'; n.removeAttribute('data-mode'); }
+});
+
+function tab(login){
+  $('tLogin').classList.toggle('on', login); $('tSign').classList.toggle('on', !login);
+  $('fLogin').classList.toggle('hidden', !login); $('fSign').classList.toggle('hidden', login);
+}
+$('tLogin').onclick = () => tab(true);
+$('tSign').onclick = () => tab(false);
+document.querySelectorAll('[data-mode]').forEach(a => a.addEventListener('click', () => tab(a.dataset.mode === 'login')));
+
+let btype = 'cafe';
+function setType(t){
+  btype = t;
+  $('bCafe').classList.toggle('on', t === 'cafe'); $('bHotel').classList.toggle('on', t === 'hotel');
+  $('cafeFields').classList.toggle('hidden', t !== 'cafe'); $('hotelFields').classList.toggle('hidden', t !== 'hotel');
+  $('cnl').textContent = t === 'hotel' ? 'Hotel name' : 'Cafe / restaurant name';
+}
+$('bCafe').onclick = () => setType('cafe'); $('bHotel').onclick = () => setType('hotel');
+
+$('fLogin').onsubmit = async e => {
+  e.preventDefault(); $('lerr').classList.add('hidden');
+  const b = $('lgo'); b.disabled = true; b.textContent = 'Logging in...';
+  const uname = $('lu').value.trim().toLowerCase();
+  try{
+    const c = await auth.signInWithEmailAndPassword(userToEmail(uname), $('lp').value);
+    location.href = isSuperUser(c.user) ? 'super.html' : 'dashboard.html';
+  }catch(x){
+    let m = authError(x);
+    if(uname === 'admin' && /Wrong username/.test(m)) m += ' Admin account not created yet? In Firebase console go to Authentication → Users → Add user. Email: ' + SUPER_EMAIL + ', then your password. Also make sure Email/Password is enabled under Sign-in method.';
+    show($('lerr'), m); b.disabled = false; b.textContent = 'Log in';
+  }
+};
+
+$('fSign').onsubmit = async e => {
+  e.preventDefault(); $('serr').classList.add('hidden');
+  const b = $('sgo'); b.disabled = true; b.textContent = 'Creating your account...';
+  let cred = null;
+  try{
+    const username = $('su').value.trim().toLowerCase();
+    if(!validUser(username)) throw new Error('Username must be 3-20 letters, numbers, dot, dash or underscore.');
+    if(username === 'admin') throw new Error('This username is reserved. Please choose another.');
+    const phone = $('ph').value.trim();
+    if(waNumber(phone).length < 11) throw new Error('Please enter a valid WhatsApp number.');
+    const tables = parseInt(btype === 'hotel' ? $('tb2').value : $('tb').value, 10) || 0;
+    const rooms = btype === 'hotel' ? parseRooms($('rm').value) : [];
+    if(!tables && !rooms.length) throw new Error(btype === 'hotel' ? 'Please add your room numbers.' : 'Please enter the number of tables.');
+    cred = await auth.createUserWithEmailAndPassword(userToEmail(username), $('sp').value);
+    const f = $('lg').files[0], logo = f ? await fileToLogo(f) : null;
+    await db.collection('cafes').doc(rid(8)).set({
+      ownerUid: cred.user.uid, username, type: btype, name: $('cn').value.trim(), phone, tables, rooms,
+      logo: logo ? logo.dataUrl : '', color: (logo && logo.color) || $('cl').value,
+      accepting: true, approved: false, blocked: false,
+      trialEnds: ts(new Date(Date.now() + TRIAL_DAYS * DAY)),
+      createdAt: now()
+    });
+    location.href = 'dashboard.html';
+  }catch(x){
+    if(cred) await cred.user.delete().catch(() => {});
+    show($('serr'), x.code ? authError(x) : x.message);
+    b.disabled = false; b.textContent = 'Create account and start free trial';
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="common.js"></script>
+<style>
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}
+.col h3{margin-bottom:8px;font-size:15px;display:flex;justify-content:space-between;align-items:center}
+.col h3 span{background:var(--soft);border-radius:99px;padding:0 10px;font-size:13px}
+.o{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px}
+.o.new{border:2px solid var(--accent)}
+.o .top2{display:flex;justify-content:space-between;align-items:baseline}
+.o .tb{font-size:22px;font-weight:800}
+.o .tm{font-size:12px;color:var(--mut)}
+.o ul{margin:8px 0;padding-left:18px}
+.o .nt{background:#fff3cf;border-radius:8px;padding:6px 8px;font-size:13px;margin:6px 0}
+.o .sum{display:flex;justify-content:space-between;margin:8px 0;font-weight:700}
+.o .row{margin-top:6px}
+.empty{color:var(--mut);font-size:14px;padding:6px 0}
+.stats{display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.stats>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 16px;min-width:130px}
+.stats b{display:block;font-size:22px;font-weight:800}
+.stats span{font-size:12px;color:var(--mut)}
+.stats .acc{display:flex;align-items:center;gap:12px;flex:1;justify-content:space-between}
+.catt{margin:18px 0 6px;font-size:14px;color:var(--mut);font-weight:700}
+.irow{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;margin-bottom:8px}
+.irow.off{opacity:.6}
+.thumb{width:56px;height:56px;border-radius:12px;background:var(--soft);object-fit:cover;flex:none;display:grid;place-items:center;font-weight:800;color:var(--brand);font-size:20px;overflow:hidden}
+.thumb.big{width:84px;height:84px}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.imeta{flex:1;min-width:0}
+.imeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imeta span{color:var(--mut);font-size:14px}
+.vd{display:inline-block;width:12px;height:12px;border:1.5px solid #177245;border-radius:3px;position:relative;margin-right:6px;vertical-align:-1px}
+.vd::after{content:'';position:absolute;inset:2px;border-radius:50%;background:#177245}
+.vd.nonveg{border-color:#b42318}.vd.nonveg::after{background:#b42318}
+.photobox{display:flex;gap:14px;align-items:center}
+details.imp summary{cursor:pointer;font-weight:700}
+</style>
+</head>
+<body>
+<div id="boot" class="wrap">Loading your cafe...</div>
+
+<div id="app" class="hidden">
+  <header class="top"><div class="in">
+    <img id="logo" class="logo hidden" alt="">
+    <div class="grow"><div class="nm" id="cname"></div><small><span id="badge"></span></small></div>
+    <button class="linkbtn" id="logout">Log out</button>
+  </div></header>
+
+  <div class="wrap">
+    <div id="banner" class="hidden"></div>
+
+    <nav class="tabs noprint">
+      <button class="on" data-tab="orders">Orders<span class="cnt hidden" id="newCnt"></span></button>
+      <button data-tab="menu">Menu</button>
+      <button data-tab="qr">QR codes</button>
+      <button data-tab="set">Settings</button>
+    </nav>
+
+    <!-- ORDERS -->
+    <section id="orders">
+      <div id="sound" class="sound"><span id="soundTxt"></span><span><button class="linkbtn hidden" id="soundOff" type="button">Turn off</button> <button class="btn sm" id="soundBtn" type="button"></button></span></div>
+      <div class="stats">
+        <div><b id="sOrders">0</b><span>orders today</span></div>
+        <div><b id="sSales">₹0</b><span>sales today</span></div>
+        <div class="acc"><div><b style="font-size:15px">Accepting orders</b><span>Turn off when the kitchen is closed</span></div><label class="sw"><input type="checkbox" id="accept" aria-label="Accepting orders"><i></i></label></div>
+      </div>
+      <div class="cols">
+        <div class="col"><h3>New <span id="cNew">0</span></h3><div id="lNew"></div></div>
+        <div class="col"><h3>Preparing <span id="cPre">0</span></h3><div id="lPre"></div></div>
+        <div class="col"><h3>Served today <span id="cSrv">0</span></h3><div id="lSrv"></div></div>
+      </div>
+    </section>
+
+    <!-- MENU -->
+    <section id="menu" class="hidden">
+      <div class="row" style="margin-bottom:10px"><div><b id="icount" style="font-size:17px"></b></div><button class="btn auto" id="addItem" style="flex:none">+ Add item</button></div>
+      <div id="ilist"></div>
+      <details class="card imp" style="margin-top:16px">
+        <summary>Import items from a Google Sheet</summary>
+        <p class="hint" style="margin-top:8px">Columns: name, price, photo, available (yes / no). Optional: category, veg (veg / nonveg). Items with the same name are updated, new ones are added.</p>
+        <input id="isheet" placeholder="Published sheet link (CSV)" style="margin-top:10px">
+        <div id="imsg" class="hidden"></div>
+        <button class="btn ghost" id="iimport" style="margin-top:10px">Import</button>
+      </details>
+    </section>
+
+    <!-- QR -->
+    <section id="qr" class="hidden">
+      <div class="card">
+        <b>Customer menu link</b>
+        <div id="mlink" class="linkbox"></div>
+        <label for="base">Website address</label>
+        <input id="base">
+        <div id="fileWarn" class="warn hidden">This is a local address. Open the dashboard from your live website before printing QR codes.</div>
+        <div class="row" style="margin-top:10px"><button class="btn" id="regen" type="button">Update QR codes</button><button class="btn ghost" type="button" onclick="window.print()">Print all</button></div>
+        <h3 class="qh" id="tqh">Table QR codes</h3>
+        <div id="qrs" class="qrgrid"></div>
+        <div id="roomBlock"><h3 class="qh">Room QR codes (room service)</h3><p class="hint">Put one in each room. Guests scan it and order food to their room.</p>
+        <button class="btn ghost hidden noprint" id="showRooms" type="button" style="margin-top:10px"></button>
+        <div id="rqrs" class="qrgrid"></div></div>
+      </div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section id="set" class="hidden">
+      <form id="sform" class="card">
+        <label for="sn" style="margin-top:0">Cafe name</label><input id="sn" required>
+        <div class="two">
+          <div><label for="st">Number of tables</label><input id="st" type="number" min="0" max="200"></div>
+          <div><label for="sph">Your WhatsApp number</label><input id="sph" type="tel"></div>
+        </div>
+        <label for="sr">Hotel room numbers (optional)</label><textarea id="sr" rows="2" placeholder="101-120, 201-220, Suite-1"></textarea>
+        <div class="hint">Every room gets its own QR for room service. Use ranges or a comma separated list.</div>
+        <label>Logo</label>
+        <div class="photobox"><div id="slogo" class="thumb big"></div><div><input id="slf" type="file" accept="image/*"><button type="button" class="linkbtn" id="slrm">Remove logo</button></div></div>
+        <label for="scl">Menu colour</label><input id="scl" type="color">
+        <div class="hint">A new logo sets this colour automatically. You can still change it.</div>
+        <div id="smsg" class="hidden"></div>
+        <button class="btn full" style="margin-top:16px">Save changes</button>
+      </form>
+      <form id="pform" class="card" style="margin-top:12px">
+        <b>Change password</b>
+        <label for="np">New password</label><input id="np" type="password" minlength="8" autocomplete="new-password" required>
+        <div id="pmsg" class="hidden"></div>
+        <button class="btn ghost" style="margin-top:12px">Update password</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<!-- item modal -->
+<div id="imodal" class="overlay hidden"><form id="iform" class="panel">
+  <div class="ph"><b id="ititle">Add item</b><button type="button" class="x" id="iclose" aria-label="Close">✕</button></div>
+  <label for="iname">Item name</label><input id="iname" required>
+  <div class="two">
+    <div><label for="iprice">Price (₹)</label><input id="iprice" type="number" min="0" step="0.5" inputmode="decimal" required></div>
+    <div><label for="iveg">Type</label><select id="iveg"><option value="">Not set</option><option value="veg">Veg</option><option value="nonveg">Non-veg</option></select></div>
+  </div>
+  <label for="icat">Category</label><input id="icat" list="cats" placeholder="e.g. Coffee, Snacks"><datalist id="cats"></datalist>
+  <label>Photo</label>
+  <div class="photobox"><div id="iprev" class="thumb big"></div><div><input id="ifile" type="file" accept="image/*"><button type="button" class="linkbtn" id="irm">Remove photo</button></div></div>
+  <label for="iurl">or paste an image link</label><input id="iurl" placeholder="https://...">
+  <label class="chk"><input type="checkbox" id="iav" checked> Available right now</label>
+  <div id="ierr" class="err hidden"></div>
+  <div class="row" style="margin-top:16px"><button type="button" class="btn danger hidden" id="idel">Delete</button><button class="btn" id="isave">Save item</button></div>
+</form></div>
+
+<script>
+let U = null, C = null, cafe = null, items = [], orders = [], firstOrders = true, filled = false, editId = null, photoData = '', newLogo, AC = null;
+let soundOn = localStorage.getItem('sound') === '1', unlocked = false, newCount = 0, wake = null;
+const itemsRef = () => db.collection('cafes').doc(C).collection('items');
+const ordersRef = () => db.collection('cafes').doc(C).collection('orders');
+const msg = (el, cls, t) => { el.className = cls; el.textContent = t; };
+
+auth.onAuthStateChanged(async u => {
+  if(!u){ location.replace('index.html'); return; }
+  if(isSuperUser(u)){ location.replace('super.html'); return; }
+  U = u;
+  try{
+    const qs = await db.collection('cafes').where('ownerUid', '==', u.uid).limit(1).get();
+    if(qs.empty){ $('boot').innerHTML = '<div class="notice bad">No cafe is linked to this login.</div>'; return; }
+    C = qs.docs[0].id; begin();
+  }catch(e){ $('boot').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+});
+$('logout').onclick = () => auth.signOut().then(() => location.replace('index.html'));
+
+function begin(){
+  db.collection('cafes').doc(C).onSnapshot(s => {
+    if(!s.exists) return;
+    cafe = s.data(); paint();
+    if(!filled){ filled = true; fillSettings(); drawQR(); }
+    $('boot').classList.add('hidden'); $('app').classList.remove('hidden');
+  });
+  itemsRef().onSnapshot(snap => { items = snap.docs.map(d => ({id: d.id, ...d.data()})); renderItems(); });
+  ordersRef().orderBy('createdAt', 'desc').limit(150).onSnapshot(snap => {
+    if(!firstOrders) snap.docChanges().forEach(ch => { if(ch.type === 'added' && !ch.doc.metadata.hasPendingWrites) alertNew(ch.doc.data()); });
+    firstOrders = false;
+    orders = snap.docs.map(d => ({id: d.id, ...d.data()}));
+    renderOrders();
+  });
+}
+
+/* header + trial banner */
+function paint(){
+  $('cname').textContent = cafe.name; document.title = cafe.name + ' - Dashboard';
+  if(cafe.logo){ $('logo').src = cafe.logo; $('logo').classList.remove('hidden'); } else $('logo').classList.add('hidden');
+  $('accept').checked = cafe.accepting !== false;
+  const st = cafeState(cafe), b = $('banner'), badge = $('badge');
+  const label = {trial: `Free trial: ${st.days} day${st.days === 1 ? '' : 's'} left`, active: 'Approved', expired: 'Free trial ended', blocked: 'Paused by admin'}[st.s] || '';
+  badge.textContent = label;
+  if(st.s === 'trial'){
+    b.className = 'notice trial';
+    b.innerHTML = `<b>Your free trial: ${st.days} day${st.days === 1 ? '' : 's'} left</b>Everything works normally during the trial. When it ends, the admin has to approve your cafe before customers can keep ordering. ${contactHtml()}`;
+  }else if(st.s === 'expired'){
+    b.className = 'notice bad';
+    b.innerHTML = `<b>Your free trial has ended</b>Customers cannot place orders until the admin approves your cafe. Your menu and settings are safe. ${contactHtml()}`;
+  }else if(st.s === 'blocked'){
+    b.className = 'notice bad';
+    b.innerHTML = `<b>Your cafe is paused</b>Customers cannot place orders right now. ${contactHtml()}`;
+  }else{ b.className = 'hidden'; }
+}
+
+/* tabs */
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
+  ['orders', 'menu', 'qr', 'set'].forEach(s => $(s).classList.toggle('hidden', s !== b.dataset.tab));
+});
+
+/* ---------- Orders ---------- */
+/* ---- sound + voice alerts ---- */
+function ding(){
+  try{
+    if(!AC) return;
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.connect(g); g.connect(AC.destination); o.type = 'sine'; o.frequency.value = 880;
+    g.gain.setValueAtTime(.3, AC.currentTime); g.gain.exponentialRampToValueAtTime(.001, AC.currentTime + .6);
+    o.start(); o.stop(AC.currentTime + .6);
+  }catch(e){}
+}
+function say(text){
+  try{
+    if(!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'en-IN'; u.rate = .95; u.volume = 1;
+    speechSynthesis.speak(u);
+  }catch(e){}
+}
+function alertNew(o){
+  if(!soundOn || !unlocked) return;
+  ding(); setTimeout(() => say('New order. ' + spotLabel(o)), 700);
+}
+async function keepAwake(){ try{ if(navigator.wakeLock && !wake) wake = await navigator.wakeLock.request('screen'); if(wake) wake.addEventListener('release', () => { wake = null; }); }catch(e){} }
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && soundOn && unlocked) keepAwake(); });
+function unlock(){
+  if(unlocked) return;
+  try{ AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); }catch(e){}
+  unlocked = true; paintSound();
+  if(soundOn) keepAwake();
+}
+document.addEventListener('click', unlock);
+function paintSound(){
+  const on = soundOn && unlocked, box = $('sound');
+  box.classList.toggle('on', on);
+  $('soundTxt').textContent = on ? 'Sound alerts are ON. Keep this screen open to hear new orders.' : soundOn ? 'Tap anywhere on the page to activate sound alerts.' : 'Turn on sound alerts to hear "New order" when an order arrives.';
+  $('soundBtn').textContent = soundOn ? 'Test sound' : 'Turn on sound';
+  $('soundOff').classList.toggle('hidden', !soundOn);
+}
+$('soundBtn').onclick = () => {
+  unlock();
+  if(!soundOn){ soundOn = true; localStorage.setItem('sound', '1'); keepAwake(); }
+  paintSound(); ding(); setTimeout(() => say('Sound alerts are on. New order.'), 600);
+};
+$('soundOff').onclick = () => { soundOn = false; localStorage.removeItem('sound'); paintSound(); };
+setInterval(() => { if(soundOn && unlocked && newCount > 0){ ding(); setTimeout(() => say(`You have ${newCount} new order${newCount > 1 ? 's' : ''} waiting`), 700); } }, 45000);
+paintSound();
+const tOf = o => toDate(o.createdAt) || new Date();
+function card(o){
+  const nxt = o.status === 'new' ? ['preparing', 'Start preparing'] : o.status === 'preparing' ? ['served', 'Mark served'] : null;
+  return `<div class="o ${o.status}">
+    <div class="top2"><span class="tb">${esc(spotLabel(o))}</span><span class="tm">#${esc(o.no)} · ${tOf(o).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}</span></div>
+    ${o.name ? `<div class="tm">${esc(o.name)}</div>` : ''}
+    <ul>${o.items.map(i => `<li>${i.qty} × ${esc(i.name)}</li>`).join('')}</ul>
+    ${o.note ? `<div class="nt">${esc(o.note)}</div>` : ''}
+    ${o.kind === 'room' ? '<span class="badge trial">Room service</span>' : ''}
+    <div class="sum"><span>Total</span><span>₹${o.total}</span></div>
+    <button class="linkbtn" data-wa="${o.id}" style="margin-bottom:6px">Share on WhatsApp</button>
+    ${nxt ? `<div class="row"><button class="btn" data-id="${o.id}" data-s="${nxt[0]}">${nxt[1]}</button>${o.status === 'new' ? `<button class="btn danger" data-id="${o.id}" data-s="cancelled">Cancel</button>` : ''}</div>` : ''}
+  </div>`;
+}
+function renderOrders(){
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const n = orders.filter(o => o.status === 'new').reverse(),
+        p = orders.filter(o => o.status === 'preparing').reverse(),
+        s = orders.filter(o => o.status === 'served' && tOf(o) >= today);
+  const put = (id, cid, list) => { $(id).innerHTML = list.map(card).join('') || '<div class="empty">Nothing here</div>'; $(cid).textContent = list.length; };
+  put('lNew', 'cNew', n); put('lPre', 'cPre', p); put('lSrv', 'cSrv', s);
+  const td = orders.filter(o => tOf(o) >= today && o.status !== 'cancelled');
+  $('sOrders').textContent = td.length; $('sSales').textContent = '₹' + td.reduce((a, o) => a + (o.total || 0), 0);
+  newCount = n.length; $('newCnt').textContent = n.length; $('newCnt').classList.toggle('hidden', !n.length);
+  document.title = (n.length ? `(${n.length}) ` : '') + (cafe ? cafe.name : '') + ' - Dashboard';
+}
+$('orders').onclick = async e => {
+  const w = e.target.closest('button[data-wa]');
+  if(w){
+    const o = orders.find(x => x.id === w.dataset.wa); if(!o) return;
+    const txt = `*Order #${o.no}* - ${spotLabel(o)}${o.kind === 'room' ? ' (room service)' : ''}\n` + o.items.map(i => `${i.qty} x ${i.name} = ₹${i.price * i.qty}`).join('\n') + `\nTotal: ₹${o.total}` + (o.name ? `\nName: ${o.name}` : '') + (o.note ? `\nNote: ${o.note}` : '');
+    window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); return;
+  }
+  const b = e.target.closest('button[data-id]'); if(!b) return;
+  if(b.dataset.s === 'cancelled' && !confirm('Cancel this order?')) return;
+  b.disabled = true;
+  try{ await ordersRef().doc(b.dataset.id).update({status: b.dataset.s}); }
+  catch(x){ b.disabled = false; toast('Could not update the order.'); }
+};
+$('accept').onchange = async e => {
+  try{ await db.collection('cafes').doc(C).update({accepting: e.target.checked}); toast(e.target.checked ? 'Now accepting orders' : 'Orders paused'); }
+  catch(x){ e.target.checked = !e.target.checked; toast('Could not change this.'); }
+};
+
+/* ---------- Menu items ---------- */
+function renderItems(){
+  $('icount').textContent = items.length ? items.length + (items.length === 1 ? ' item' : ' items') : 'No items yet';
+  $('cats').innerHTML = [...new Set(items.map(i => i.cat).filter(Boolean))].map(c => `<option value="${esc(c)}">`).join('');
+  if(!items.length){ $('ilist').innerHTML = '<div class="card empty" style="text-align:center;padding:30px">Add your first item. Customers will see it on the QR menu right away.</div>'; return; }
+  const groups = {};
+  [...items].sort((a, b) => (a.cat || '~').localeCompare(b.cat || '~') || a.name.localeCompare(b.name))
+    .forEach(i => (groups[i.cat || 'No category'] = groups[i.cat || 'No category'] || []).push(i));
+  $('ilist').innerHTML = Object.entries(groups).map(([g, list]) => `<div class="catt">${esc(g)}</div>` + list.map(i => `
+    <div class="irow ${i.available ? '' : 'off'}">
+      <div class="thumb">${i.photo ? `<img src="${esc(i.photo)}" alt="" onerror="this.remove()">` : esc((i.name || '?')[0].toUpperCase())}</div>
+      <div class="imeta"><b>${i.veg ? `<span class="vd ${i.veg}"></span>` : ''}${esc(i.name)}</b><span>₹${i.price}${i.available ? '' : ' · Sold out'}</span></div>
+      <label class="sw" title="Available"><input type="checkbox" data-av="${i.id}" ${i.available ? 'checked' : ''} aria-label="Available"><i></i></label>
+      <button class="btn ghost sm" data-edit="${i.id}">Edit</button>
+    </div>`).join('')).join('');
+}
+$('ilist').onchange = async e => {
+  const id = e.target.dataset.av; if(!id) return;
+  try{ await itemsRef().doc(id).update({available: e.target.checked}); }
+  catch(x){ e.target.checked = !e.target.checked; toast('Could not change availability.'); }
+};
+$('ilist').onclick = e => { const b = e.target.closest('[data-edit]'); if(b) openItem(b.dataset.edit); };
+$('addItem').onclick = () => openItem(null);
+
+function setPrev(){
+  $('iprev').innerHTML = photoData ? `<img src="${esc(photoData)}" alt="">` : '+';
+}
+function openItem(id){
+  editId = id; const it = id ? items.find(x => x.id === id) : null;
+  $('ititle').textContent = it ? 'Edit item' : 'Add item';
+  $('iname').value = it ? it.name : ''; $('iprice').value = it ? it.price : ''; $('iveg').value = it ? it.veg || '' : '';
+  $('icat').value = it ? it.cat || '' : ''; $('iav').checked = it ? !!it.available : true;
+  photoData = it ? it.photo || '' : ''; $('iurl').value = ''; $('ifile').value = ''; setPrev();
+  $('idel').classList.toggle('hidden', !it); $('ierr').classList.add('hidden');
+  $('imodal').classList.remove('hidden'); $('iname').focus();
+}
+$('iclose').onclick = () => $('imodal').classList.add('hidden');
+$('ifile').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ photoData = await fileToPhoto(f); setPrev(); $('iurl').value = ''; }catch(x){ msg($('ierr'), 'err', x.message); }
+};
+$('iurl').oninput = e => { const u = fixPhoto(e.target.value); if(u){ photoData = u; setPrev(); } };
+$('irm').onclick = () => { photoData = ''; $('ifile').value = ''; $('iurl').value = ''; setPrev(); };
+$('iform').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('isave'); b.disabled = true; b.textContent = 'Saving...';
+  const data = {
+    name: $('iname').value.trim(), price: parseFloat($('iprice').value) || 0, cat: $('icat').value.trim(),
+    veg: $('iveg').value, photo: photoData, available: $('iav').checked
+  };
+  try{
+    if(editId) await itemsRef().doc(editId).update(data);
+    else await itemsRef().add({...data, createdAt: now()});
+    $('imodal').classList.add('hidden'); toast('Saved. Customers see it now.');
+  }catch(x){ msg($('ierr'), 'err', 'Could not save. ' + x.message); }
+  b.disabled = false; b.textContent = 'Save item';
+};
+$('idel').onclick = async () => {
+  if(!editId || !confirm('Delete this item?')) return;
+  try{ await itemsRef().doc(editId).delete(); $('imodal').classList.add('hidden'); toast('Item deleted'); }
+  catch(x){ msg($('ierr'), 'err', 'Could not delete. ' + x.message); }
+};
+
+$('iimport').onclick = async () => {
+  const m = $('imsg'), btn = $('iimport'); m.className = 'hidden';
+  btn.disabled = true; btn.textContent = 'Importing...';
+  try{
+    const url = toCsvUrl($('isheet').value); if(!url) throw new Error('Please paste your sheet link.');
+    const rows = (await loadSheet(url)).slice(0, 400);
+    const by = new Map(items.map(i => [i.name.toLowerCase(), i]));
+    const batch = db.batch(); let add = 0, upd = 0;
+    rows.forEach(r => {
+      const ex = by.get(r.name.toLowerCase());
+      const d = {name: r.name, price: r.price, cat: r.cat, veg: r.veg, available: r.ok};
+      if(r.photo) d.photo = r.photo;
+      if(ex){ batch.update(itemsRef().doc(ex.id), d); upd++; }
+      else{ batch.set(itemsRef().doc(), {photo: '', ...d, createdAt: now()}); add++; }
+    });
+    await batch.commit();
+    msg(m, 'ok', `Done. ${add} added, ${upd} updated.`);
+  }catch(x){ msg(m, 'err', x.message); }
+  btn.disabled = false; btn.textContent = 'Import';
+};
+
+/* ---------- QR ---------- */
+function drawQR(){
+  const base = ($('base').value || baseUrl()).replace(/([^/])$/, '$1/');
+  $('base').value = base;
+  $('fileWarn').classList.toggle('hidden', !/^file:|localhost|127\.0\.0\.1/.test(base));
+  const tables = Array.from({length: cafe.tables || 0}, (_, i) => String(i + 1)), rooms = cafe.rooms || [];
+  $('tqh').classList.toggle('hidden', !tables.length);
+  renderQRs($('qrs'), cafe, C, base, tables, 'table');
+  $('roomBlock').classList.toggle('hidden', !rooms.length);
+  const drawRooms = () => { renderQRs($('rqrs'), cafe, C, base, rooms, 'room'); $('showRooms').classList.add('hidden'); };
+  $('rqrs').innerHTML = '';
+  if(rooms.length > 60){ $('showRooms').textContent = `Show ${rooms.length} room QR codes`; $('showRooms').classList.remove('hidden'); $('showRooms').onclick = drawRooms; }
+  else{ $('showRooms').classList.add('hidden'); drawRooms(); }
+  $('mlink').textContent = `${base}menu.html?c=${C}`;
+}
+$('base').value = baseUrl();
+$('regen').onclick = drawQR;
+
+/* ---------- Settings ---------- */
+function setLogoPrev(src){ $('slogo').innerHTML = src ? `<img src="${esc(src)}" alt="">` : 'Logo'; }
+function fillSettings(){
+  $('sn').value = cafe.name; $('st').value = cafe.tables || 0; $('sr').value = (cafe.rooms || []).join(', '); $('sph').value = cafe.phone || '';
+  $('scl').value = cafe.color || '#3b1f4a'; setLogoPrev(cafe.logo); newLogo = undefined;
+}
+$('slf').onchange = async e => {
+  const f = e.target.files[0]; if(!f) return;
+  try{ newLogo = await fileToLogo(f); setLogoPrev(newLogo.dataUrl); if(newLogo.color) $('scl').value = newLogo.color; }
+  catch(x){ msg($('smsg'), 'err', x.message); }
+};
+$('slrm').onclick = () => { newLogo = {dataUrl: '', color: null}; $('slf').value = ''; setLogoPrev(''); };
+$('sform').onsubmit = async e => {
+  e.preventDefault();
+  try{
+    const upd = {name: $('sn').value.trim(), tables: parseInt($('st').value, 10) || 0, rooms: parseRooms($('sr').value), phone: $('sph').value.trim(), color: $('scl').value};
+    if(!upd.tables && !upd.rooms.length) throw new Error('Add at least one table or one room.');
+    if(waNumber(upd.phone).length < 11) throw new Error('Please enter a valid WhatsApp number.');
+    if(newLogo !== undefined) upd.logo = newLogo.dataUrl;
+    await db.collection('cafes').doc(C).update(upd);
+    Object.assign(cafe, upd); newLogo = undefined; drawQR();
+    msg($('smsg'), 'ok', 'Saved. Your QR menu is updated.');
+  }catch(x){ msg($('smsg'), 'err', 'Not saved. ' + x.message); }
+};
+$('pform').onsubmit = async e => {
+  e.preventDefault();
+  try{ await U.updatePassword($('np').value); $('np').value = ''; msg($('pmsg'), 'ok', 'Password updated.'); }
+  catch(x){ msg($('pmsg'), 'err', authError(x)); }
+};
+</script>
+</body>
+</html>

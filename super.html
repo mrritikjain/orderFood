@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Admin - All cafes</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="common.js"></script>
+<style>
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin-bottom:14px}
+.tiles>div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tiles b{display:block;font-size:26px;font-weight:800}
+.tiles span{font-size:12px;color:var(--mut)}
+.tiles .need{border:2px solid var(--accent)}
+.bar2{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.bar2 input{flex:1;min-width:180px}
+.fl{display:flex;gap:6px;overflow-x:auto}
+.fl button{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:7px 14px;font-weight:700;color:var(--mut);white-space:nowrap}
+.fl button.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+.cf{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px}
+.cf.need{border:2px solid var(--accent)}
+.cf .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.cf .n{font-weight:800;font-size:17px}
+.cf .m{color:var(--mut);font-size:13px;margin-top:2px}
+.cf .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.lg{width:40px;height:40px;border-radius:12px;object-fit:cover;background:var(--soft);flex:none}
+.empty{color:var(--mut);text-align:center;padding:30px}
+</style>
+</head>
+<body>
+<div id="boot" class="wrap">Checking admin login...</div>
+
+<div id="app" class="hidden">
+  <header class="top"><div class="in">
+    <div class="grow"><div class="nm">OrderFood admin</div><small>Approve cafes after their free trial</small></div>
+    <button class="linkbtn" id="logout">Log out</button>
+  </div></header>
+  <div class="wrap">
+    <div class="tiles">
+      <div><b id="tAll">0</b><span>all cafes</span></div>
+      <div><b id="tTrial">0</b><span>on free trial</span></div>
+      <div class="need"><b id="tExp">0</b><span>waiting for approval</span></div>
+      <div><b id="tAct">0</b><span>approved</span></div>
+      <div><b id="tBlk">0</b><span>paused</span></div>
+    </div>
+    <div class="bar2">
+      <input id="q" type="search" placeholder="Search cafe, username or phone" aria-label="Search cafes">
+      <div class="fl" id="fl">
+        <button data-f="all" class="on">All</button><button data-f="expired">Needs approval</button><button data-f="trial">Trial</button><button data-f="active">Approved</button><button data-f="blocked">Paused</button>
+      </div>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+let cafes = [], filter = 'all', term = '';
+auth.onAuthStateChanged(u => {
+  if(!isSuperUser(u)){ location.replace('index.html'); return; }
+  $('boot').classList.add('hidden'); $('app').classList.remove('hidden');
+  db.collection('cafes').orderBy('createdAt', 'desc').onSnapshot(snap => {
+    cafes = snap.docs.map(d => ({id: d.id, ...d.data()})); render();
+  }, e => { $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+});
+$('logout').onclick = () => auth.signOut().then(() => location.replace('index.html'));
+$('q').oninput = e => { term = e.target.value.trim().toLowerCase(); render(); };
+$('fl').onclick = e => {
+  const b = e.target.closest('button'); if(!b) return;
+  filter = b.dataset.f;
+  document.querySelectorAll('#fl button').forEach(x => x.classList.toggle('on', x === b));
+  render();
+};
+
+const fmt = d => d ? d.toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}) : '-';
+function render(){
+  const withState = cafes.map(c => ({...c, st: cafeState(c)}));
+  const cnt = s => withState.filter(c => c.st.s === s).length;
+  $('tAll').textContent = cafes.length; $('tTrial').textContent = cnt('trial'); $('tExp').textContent = cnt('expired');
+  $('tAct').textContent = cnt('active'); $('tBlk').textContent = cnt('blocked');
+
+  let list = withState.filter(c => (filter === 'all' || c.st.s === filter) &&
+    (!term || [c.name, c.username, c.phone].some(v => (v || '').toLowerCase().includes(term))));
+  list.sort((a, b) => (b.st.s === 'expired') - (a.st.s === 'expired'));
+  $('list').innerHTML = list.map(c => {
+    const s = c.st, label = {trial: `Trial: ${s.days} day${s.days === 1 ? '' : 's'} left`, active: 'Approved', expired: 'Trial ended', blocked: 'Paused'}[s.s];
+    const base = baseUrl() + 'menu.html?c=' + c.id;
+    return `<div class="cf ${s.s === 'expired' ? 'need' : ''}">
+      <div class="h"><div style="display:flex;gap:12px;align-items:center;min-width:0">
+        ${c.logo ? `<img class="lg" src="${esc(c.logo)}" alt="">` : `<div class="lg" style="display:grid;place-items:center;font-weight:800">${esc((c.name || '?')[0].toUpperCase())}</div>`}
+        <div style="min-width:0"><div class="n">${esc(c.name)}</div><div class="m">@${esc(c.username || '-')} · ${esc(c.phone || 'no phone')} · ${c.tables || 0} tables${(c.rooms || []).length ? ' · ' + c.rooms.length + ' rooms' : ''}${c.type === 'hotel' ? ' · Hotel' : ''}</div></div></div>
+        <span class="badge ${s.s}">${label}</span></div>
+      <div class="m" style="margin-top:8px">Joined ${fmt(toDate(c.createdAt))} · Trial ends ${fmt(toDate(c.trialEnds))}</div>
+      <div class="a">
+        ${c.approved ? `<button class="btn ghost sm" data-id="${c.id}" data-act="unapprove">Remove approval</button>` : `<button class="btn sm" data-id="${c.id}" data-act="approve">Approve</button>`}
+        <button class="btn ghost sm" data-id="${c.id}" data-act="extend">+${TRIAL_DAYS} days trial</button>
+        ${c.blocked ? `<button class="btn ghost sm" data-id="${c.id}" data-act="unblock">Unpause</button>` : `<button class="btn danger sm" data-id="${c.id}" data-act="block">Pause</button>`}
+        <a class="btn ghost sm" href="${esc(base)}" target="_blank" rel="noopener">Open menu</a>
+        <button class="btn danger sm" data-id="${c.id}" data-act="delete">Delete</button>
+      </div></div>`;
+  }).join('') || '<div class="empty">No cafes here yet.</div>';
+}
+
+$('list').onclick = async e => {
+  const b = e.target.closest('button[data-act]'); if(!b) return;
+  const id = b.dataset.id, act = b.dataset.act, c = cafes.find(x => x.id === id), ref = db.collection('cafes').doc(id);
+  try{
+    if(act === 'approve'){ await ref.update({approved: true, blocked: false, approvedAt: now()}); toast('Approved: ' + c.name); }
+    else if(act === 'unapprove'){ await ref.update({approved: false}); toast('Approval removed'); }
+    else if(act === 'extend'){
+      const end = toDate(c.trialEnds), from = Math.max(Date.now(), end ? end.getTime() : 0);
+      await ref.update({trialEnds: ts(new Date(from + TRIAL_DAYS * DAY))}); toast('Trial extended');
+    }
+    else if(act === 'block'){ if(!confirm('Pause ' + c.name + '? Customers will not be able to order.')) return; await ref.update({blocked: true}); toast('Paused'); }
+    else if(act === 'unblock'){ await ref.update({blocked: false}); toast('Unpaused'); }
+    else if(act === 'delete'){
+      if(!confirm('Delete ' + c.name + ' for good? Its QR codes will stop working.')) return;
+      await ref.delete(); toast('Deleted');
+    }
+  }catch(x){ toast('Failed: ' + x.message); }
+};
+</script>
+</body>
+</html>
