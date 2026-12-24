@@ -80,6 +80,15 @@ html{scroll-behavior:smooth}
 .band .btns{display:flex;gap:10px;flex-wrap:wrap}
 .btn.dark{background:#1c1624;color:#fff}.btn.white{background:#fff;color:#1c1624}
 
+.price{max-width:760px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;background:#fff;border:1px solid var(--line);border-radius:26px;overflow:hidden}
+.price .l{background:var(--brand);color:#fff;padding:30px}
+.price .l small{opacity:.8;font-weight:600}
+.price .amt{font-size:56px;font-weight:800;letter-spacing:-.04em;line-height:1.05;margin:8px 0 4px}
+.price .amt span{font-size:18px;font-weight:600;opacity:.8}
+.price .r{padding:30px;display:flex;flex-direction:column;justify-content:center}
+.price ul{margin:0 0 20px;padding:0;list-style:none;display:grid;gap:9px;font-size:15px}
+.price li::before{content:'✓';color:var(--ok);font-weight:800;margin-right:9px}
+@media(max-width:700px){.price{grid-template-columns:1fr}}
 /* auth */
 #start{scroll-margin-top:20px}
 .authwrap{max-width:480px;margin:28px auto 0}
@@ -88,6 +97,7 @@ html{scroll-behavior:smooth}
 .seg button{border:0;background:none;padding:10px;border-radius:9px;font-weight:700;color:var(--mut)}
 .seg button.on{background:#fff;color:var(--brand);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .seg.small button{padding:8px;font-size:14px}
+.or{text-align:center;color:var(--mut);font-size:13px;margin:14px 0 8px}
 
 /* footer */
 footer{background:var(--brand);color:#fff;margin-top:80px;border-radius:44px 44px 0 0;padding:48px 20px 28px}
@@ -112,7 +122,7 @@ footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
 <header class="hero">
   <nav class="nav">
     <a class="mark" href="#top" id="top">OrderFood</a>
-    <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#contact">Contact</a></div>
+    <div class="links"><a href="#features">Features</a><a href="#how">How it works</a><a href="#pricing">Pricing</a><a href="#contact">Contact</a></div>
     <a id="navLink" class="btn accent sm" href="#start" data-mode="login">Log in</a>
   </nav>
 
@@ -125,7 +135,7 @@ footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
         <a class="btn accent lg" href="#start" data-mode="sign">Start 5-day free trial</a>
         <a class="btn outl lg" href="#start" data-mode="login">Log in</a>
       </div>
-      <div class="trust"><span>No card needed</span><span>Setup in 2 minutes</span><span>Works on any phone</span></div>
+      <div class="trust"><span>5 days free</span><span>Then <b data-price></b> a year</span><span>Works on any phone</span></div>
     </div>
 
     <div class="visual" aria-hidden="true">
@@ -166,8 +176,20 @@ footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
   </div>
 </section>
 
+<section class="sec" id="pricing" style="text-align:center">
+  <h2 style="margin:0 auto">One simple yearly price</h2>
+  <p class="lead" style="margin:10px auto 28px">Try free for 5 days. Pay only if you like it.</p>
+  <div class="price" style="text-align:left">
+    <div class="l"><small>OrderFood Yearly</small><div class="amt"><b data-price></b> <span>/ year</span></div><small>Pay once a year by UPI. Receipt included.</small></div>
+    <div class="r">
+      <ul><li>QR codes for all tables and rooms</li><li>Menu with photos, changed any time</li><li>Live orders with voice alert</li><li>Order details on WhatsApp</li><li>Room service for hotels</li><li>Support by call and WhatsApp</li></ul>
+      <a class="btn accent lg" href="#start" data-mode="sign">Start 5-day free trial</a>
+    </div>
+  </div>
+</section>
+
 <div class="band"><div>
-  <div><h2>Try everything free for 5 days</h2><p>After the trial, your account continues once we approve it. Talk to us for plans and pricing.</p></div>
+  <div><h2>Try everything free for 5 days</h2><p>After the trial, subscribe for 1 year at <b data-price></b>. Your account is switched on as soon as we confirm your payment.</p></div>
   <div class="btns">
     <a class="btn dark lg" href="tel:+918386825945">Call 8386825945</a>
     <a class="btn white lg" href="https://wa.me/918386825945?text=Hi%2C%20I%20want%20to%20know%20about%20OrderFood" target="_blank" rel="noopener">WhatsApp us</a>
@@ -185,6 +207,8 @@ footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
       <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
       <div id="lerr" class="err hidden"></div>
       <button class="btn full" id="lgo" style="margin-top:18px">Log in</button>
+      <div class="or">Main admin?</div>
+      <button type="button" class="btn ghost full" id="gAdmin">Continue with Google</button>
     </form>
 
     <form id="fSign" class="hidden">
@@ -224,7 +248,7 @@ footer p{color:rgba(255,255,255,.75);margin-top:8px;max-width:420px}
       <a href="mailto:jainritik0021@gmail.com"><span>Email<small>jainritik0021@gmail.com</small></span></a>
     </div>
   </div>
-  <div class="copy">© OrderFood. QR menu and ordering for cafes, restaurants and hotels.</div>
+  <div class="copy">© OrderFood. QR menu and ordering for cafes, restaurants and hotels. · <a href="terms.html" style="color:#fff">Terms, Refund and Privacy</a></div>
 </footer>
 
 <script>
@@ -261,9 +285,18 @@ $('fLogin').onsubmit = async e => {
     location.href = isSuperUser(c.user) ? 'super.html' : 'dashboard.html';
   }catch(x){
     let m = authError(x);
-    if(uname === 'admin' && /Wrong username/.test(m)) m += ' Admin account not created yet? In Firebase console go to Authentication → Users → Add user. Email: ' + SUPER_EMAIL + ', then your password. Also make sure Email/Password is enabled under Sign-in method.';
+    if(uname === 'admin' || uname.includes('@')) m += ' Main admin? Use "Continue with Google" below. To use a password, log in with Google once and set it in the admin panel.';
     show($('lerr'), m); b.disabled = false; b.textContent = 'Log in';
   }
+};
+
+$('gAdmin').onclick = async () => {
+  $('lerr').classList.add('hidden');
+  try{
+    const c = await auth.signInWithPopup(new firebase.auth.GoogleAuthProvider());
+    if(isSuperUser(c.user)) location.href = 'super.html';
+    else{ await auth.signOut(); show($('lerr'), 'This Google account is not the admin account.'); }
+  }catch(x){ show($('lerr'), authError(x)); }
 };
 
 $('fSign').onsubmit = async e => {

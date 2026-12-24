@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terms, Refund and Privacy - OrderFood</title>
+<link rel="stylesheet" href="style.css">
+<script src="firebase-config.js"></script>
+<style>
+.doc{max-width:760px;margin:0 auto;padding:24px 18px 60px}
+.doc h1{font-size:30px;letter-spacing:-.03em;color:var(--brand);margin-bottom:4px}
+.doc h2{font-size:18px;margin:26px 0 8px}
+.doc p,.doc li{color:#3d3547;font-size:15px;margin-bottom:8px}
+.doc ul{padding-left:20px}
+.doc .up{color:var(--mut);font-size:13px}
+.back{display:inline-block;margin:16px 18px 0;font-weight:700;text-decoration:none}
+</style>
+</head>
+<body>
+<a class="back" href="index.html">← OrderFood</a>
+<main class="doc">
+  <h1>Terms, Refund and Privacy</h1>
+  <p class="up">Last updated: 23 December 2026</p>
+
+  <h2>1. About the service</h2>
+  <p>OrderFood lets cafes, restaurants and hotels show a menu on a QR code, receive orders from guests and manage them on a dashboard. By creating an account or paying for a subscription you agree to these terms.</p>
+
+  <h2>2. Free trial</h2>
+  <p>New accounts get a free trial of 5 days. No payment is needed to start the trial. When the trial ends, guests cannot place new orders until a subscription is approved. Your menu and settings stay saved.</p>
+
+  <h2>3. Subscription and payment</h2>
+  <ul>
+    <li>The subscription costs <b data-price></b> for 1 year.</li>
+    <li>Payment is made by UPI to the payee shown on the subscription page.</li>
+    <li>After you pay, submit the UTR / transaction ID on the subscription page. The subscription starts when the admin checks the payment and approves it.</li>
+    <li>The subscription is valid for 1 year from the approval date. A receipt is shown on your subscription page.</li>
+  </ul>
+
+  <h2>4. Renewal</h2>
+  <p>You can renew in the last 30 days of your subscription. If a subscription ends, guests cannot place new orders until it is renewed. Your data is kept.</p>
+
+  <h2>5. Refund and cancellation</h2>
+  <p id="refund"></p>
+
+  <h2>6. Your responsibilities</h2>
+  <ul>
+    <li>Keep your username and password private.</li>
+    <li>Keep your menu, prices and photos accurate, and only upload content you have the right to use.</li>
+    <li>Do not use the service for anything illegal or to harm others.</li>
+  </ul>
+
+  <h2>7. Privacy</h2>
+  <ul>
+    <li>We store your account details (username, cafe or hotel name, phone number, logo, tables and rooms), your menu, and the orders placed through your QR codes.</li>
+    <li>Orders contain the items, table or room, and an optional guest name and note.</li>
+    <li>Your WhatsApp number is shown to guests on your menu page so they can send you their order.</li>
+    <li>We do not sell your data. We use it only to run the service.</li>
+    <li>You can ask us to delete your account and data at any time.</li>
+  </ul>
+
+  <h2>8. Service availability</h2>
+  <p>We work to keep the service running, but it is provided as is and may sometimes be unavailable. We are not responsible for losses caused by internet, phone or hosting problems outside our control.</p>
+
+  <h2>9. Changes</h2>
+  <p>We may update these terms. The date at the top shows the latest version.</p>
+
+  <h2>10. Contact</h2>
+  <p id="contact"></p>
+</main>
+<script>
+document.querySelectorAll('[data-price]').forEach(e => { e.textContent = '₹' + Number(PAYMENT.price).toLocaleString('en-IN'); });
+document.getElementById('refund').textContent = PAYMENT.refundPolicy;
+document.getElementById('contact').innerHTML = (PAYMENT.businessName || 'OrderFood') + ' · Phone / WhatsApp: <a href="tel:' + ADMIN_CONTACT.phone + '">' + ADMIN_CONTACT.phone + '</a> · Email: <a href="mailto:' + ADMIN_CONTACT.email + '">' + ADMIN_CONTACT.email + '</a>';
+</script>
+</body>
+</html>

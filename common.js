@@ -2,7 +2,7 @@ firebase.initializeApp(FIREBASE_CONFIG);
 const db = firebase.firestore();
 const auth = firebase.auth();
 
-const SUPER_EMAIL = 'admin@orderfood.app';
+const SUPER_EMAIL = 'thomesjaijai012@gmail.com'; // main admin: signs in with Google (verified email)
 const TRIAL_DAYS = 5;
 const DAY = 864e5;
 
@@ -21,9 +21,9 @@ function toast(msg){
 }
 
 /* ---------- Auth (username + password) ---------- */
-const userToEmail = u => u.trim().toLowerCase() + '@orderfood.app';
+const userToEmail = u => { u = u.trim().toLowerCase(); return u === 'admin' ? SUPER_EMAIL : (u.includes('@') ? u : u + '@orderfood.app'); };
 const validUser = u => /^[a-z0-9._-]{3,20}$/.test(u.trim().toLowerCase());
-const isSuperUser = u => !!u && u.email === SUPER_EMAIL;
+const isSuperUser = u => !!u && u.email === SUPER_EMAIL && u.emailVerified === true;
 function authError(e){
   const m = {
     'auth/email-already-in-use': 'This username is already taken. Please choose another.',
@@ -35,6 +35,9 @@ function authError(e){
     'auth/weak-password': 'Password must be at least 8 characters.',
     'auth/network-request-failed': 'No internet connection.',
     'auth/operation-not-allowed': 'Email/Password sign-in is not enabled yet. Firebase console → Authentication → Sign-in method.',
+    'auth/popup-closed-by-user': 'The Google window was closed. Please try again.',
+    'auth/popup-blocked': 'Your browser blocked the Google window. Allow popups for this site and retry.',
+    'auth/unauthorized-domain': 'This website address is not allowed in Firebase yet. Firebase console → Authentication → Settings → Authorized domains → add your Netlify domain.',
     'auth/requires-recent-login': 'For safety, please log out, log in again and then retry.'
   };
   return m[e.code] || e.message || 'Something went wrong.';
@@ -44,7 +47,12 @@ function authError(e){
 function cafeState(c){
   if(!c) return {s: 'none'};
   if(c.blocked) return {s: 'blocked'};
-  if(c.approved) return {s: 'active'};
+  if(c.approved){
+    const se = toDate(c.subscriptionEnds);
+    if(!se) return {s: 'active', days: null, ends: null};
+    const ms = se - Date.now();
+    return ms > 0 ? {s: 'active', days: Math.ceil(ms / DAY), ends: se} : {s: 'expired', ended: true, end: se};
+  }
   const end = toDate(c.trialEnds), ms = end ? end - Date.now() : 0;
   return ms > 0 ? {s: 'trial', days: Math.ceil(ms / DAY), end} : {s: 'expired', end};
 }
@@ -54,6 +62,16 @@ function contactHtml(){
   return esc(ADMIN_CONTACT.text || '') + (p ? ` <a href="https://wa.me/${p.replace('+', '')}" target="_blank" rel="noopener">WhatsApp ${esc(ADMIN_CONTACT.phone)}</a>` : '')
     + (ADMIN_CONTACT.email ? ` · <a href="mailto:${esc(ADMIN_CONTACT.email)}">${esc(ADMIN_CONTACT.email)}</a>` : '');
 }
+
+/* ---------- Subscription helpers ---------- */
+const PRICE_TXT = '₹' + Number(PAYMENT.price).toLocaleString('en-IN');
+const fmtDate = d => d ? d.toLocaleDateString('en-IN', {day: 'numeric', month: 'short', year: 'numeric'}) : '-';
+const pendingPayment = c => !!(c && c.payment && c.payment.utr && (!c.receipt || (toDate(c.payment.submittedAt) || 0) > (toDate(c.receipt.from) || 0)));
+function upiLink(cafe){
+  const q = new URLSearchParams({pa: PAYMENT.upiId, pn: PAYMENT.payeeName, am: String(PAYMENT.price), cu: 'INR', tn: 'OrderFood 1 year ' + (cafe && cafe.username || '')});
+  return 'upi://pay?' + q.toString().replace(/\+/g, '%20');
+}
+document.addEventListener('DOMContentLoaded', () => document.querySelectorAll('[data-price]').forEach(e => { e.textContent = PRICE_TXT; }));
 
 /* ---------- Tables, rooms, WhatsApp ---------- */
 const spotLabel = o => o.kind === 'room' ? 'Room ' + o.spot : 'Table ' + (o.spot ?? o.table);

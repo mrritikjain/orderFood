@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Subscription - OrderFood</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="common.js"></script>
+<style>
+.plan{display:grid;grid-template-columns:1fr 1fr;gap:18px;background:var(--brand);color:#fff;border-radius:22px;padding:24px;margin-bottom:14px}
+.plan h1{font-size:15px;font-weight:700;opacity:.85}
+.plan .pr{font-size:46px;font-weight:800;letter-spacing:-.03em;line-height:1.1;margin:6px 0 2px}
+.plan .pr small{font-size:16px;font-weight:600;opacity:.8}
+.plan ul{margin:0;padding:0;list-style:none;display:grid;gap:8px;font-size:14px}
+.plan li::before{content:'✓';color:var(--accent);font-weight:800;margin-right:8px}
+.st1{border-radius:14px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.paygrid{display:grid;grid-template-columns:260px 1fr;gap:22px;align-items:start}
+.qrbox{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;text-align:center}
+.qrbox #pq{display:flex;justify-content:center;min-height:200px;align-items:center}
+.qrbox img{max-width:100%}
+.qrbox b{display:block;margin-top:8px;font-size:20px}
+.qrbox small{color:var(--mut)}
+.steps4{margin:0;padding-left:20px;display:grid;gap:8px}
+.upirow{display:flex;gap:8px;align-items:center;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0;word-break:break-all}
+.upirow span{flex:1}
+.sec2{margin-bottom:14px}
+.sec2 h2{font-size:18px;margin-bottom:10px}
+.rc{background:#fff;border:2px solid #1c1624;border-radius:6px;padding:22px}
+.rc h2{text-align:center;letter-spacing:.08em;font-size:15px;margin-bottom:14px}
+.rc table{width:100%;border-collapse:collapse;font-size:14px}
+.rc td{padding:7px 0;border-bottom:1px dashed #d8d2de;vertical-align:top}
+.rc td:first-child{color:var(--mut);width:42%}
+.rc .tot td{font-weight:800;font-size:16px;border-bottom:0}
+.rc p{font-size:12px;color:var(--mut);margin-top:12px}
+.terms p{font-size:14px;color:var(--mut);margin-bottom:8px}
+.terms a{font-weight:700}
+.foot{text-align:center;color:var(--mut);font-size:13px;padding:10px 0 40px}
+@media(max-width:720px){.plan,.paygrid{grid-template-columns:1fr}}
+@media print{.rc{border-width:1px}}
+</style>
+</head>
+<body>
+<div id="boot" class="wrap">Loading...</div>
+
+<div id="app" class="hidden">
+  <header class="top noprint"><div class="in">
+    <div class="grow"><div class="nm">Subscription</div><small id="cn"></small></div>
+    <a href="dashboard.html" style="color:#fff;font-weight:700;font-size:13px;text-decoration:none">← Dashboard</a>
+  </div></header>
+
+  <div class="wrap">
+    <div id="status" class="st1 noprint"></div>
+
+    <section class="plan noprint">
+      <div><h1 id="planName"></h1><div class="pr"><span data-price></span> <small>/ 1 year</small></div><div id="taxNote" style="font-size:13px;opacity:.8"></div></div>
+      <ul>
+        <li>QR codes for all your tables and rooms</li>
+        <li>Menu items with photos, changed any time</li>
+        <li>Live orders with voice alert</li>
+        <li>Order details on WhatsApp</li>
+        <li>Room service for hotels</li>
+        <li>Support by call and WhatsApp</li>
+      </ul>
+    </section>
+
+    <section id="paySec" class="card sec2 noprint">
+      <h2 id="payTitle">Pay by UPI</h2>
+      <div class="paygrid">
+        <div class="qrbox"><div id="pq"></div><b data-price></b><small>1 year subscription</small></div>
+        <div>
+          <ol class="steps4">
+            <li>Open any UPI app (Google Pay, PhonePe, Paytm, BHIM) and <b>scan this QR</b>.</li>
+            <li>The amount <b data-price></b> is filled in automatically. Do not change it.</li>
+            <li>Check that the payee name is <b id="payee"></b>, then pay.</li>
+            <li>Copy the <b>UTR / transaction ID</b> from your payment receipt and submit it below.</li>
+          </ol>
+          <div id="upiWrap">
+            <div class="upirow"><span>UPI ID: <b id="upiId"></b></span><button class="btn ghost sm" id="copyUpi" type="button">Copy</button></div>
+            <a id="upiBtn" class="btn full" href="#">Pay with UPI app (on phone)</a>
+          </div>
+          <div id="noPay" class="warn hidden">Payment details are not set up yet. Please contact us to subscribe.</div>
+        </div>
+      </div>
+    </section>
+
+    <section id="utrSec" class="card sec2 noprint">
+      <h2>I have paid</h2>
+      <div id="pendBox" class="ok hidden"></div>
+      <form id="uform">
+        <label for="utr" style="margin-top:0">UTR / transaction ID</label><input id="utr" required placeholder="e.g. 412345678901" autocomplete="off">
+        <label for="pn">Name of the person who paid (optional)</label><input id="pn">
+        <div id="umsg" class="hidden"></div>
+        <button class="btn full" style="margin-top:14px">Submit payment details</button>
+        <div class="hint">The admin checks the payment and approves your subscription, usually within 24 hours.</div>
+      </form>
+    </section>
+
+    <section id="rcSec" class="sec2 hidden">
+      <div class="rc" id="rc"></div>
+      <button class="btn ghost full noprint" style="margin-top:10px" onclick="window.print()">Print or save receipt as PDF</button>
+    </section>
+
+    <section class="card sec2 terms noprint">
+      <h2>Terms and refund</h2>
+      <p><b>Validity:</b> 1 year from the date the admin approves your payment.</p>
+      <p><b>Refund:</b> <span id="refund"></span></p>
+      <p>Read the full <a href="terms.html" target="_blank" rel="noopener">Terms, Refund and Privacy policy</a>.</p>
+      <p><b>Need help?</b> <span id="help"></span></p>
+    </section>
+    <div class="foot noprint">Payments are made directly to the payee shown above by UPI.</div>
+  </div>
+</div>
+
+<script>
+let C = null, cafe = null, qrDone = false;
+auth.onAuthStateChanged(async u => {
+  if(!u){ location.replace('index.html'); return; }
+  if(isSuperUser(u)){ location.replace('super.html'); return; }
+  try{
+    const qs = await db.collection('cafes').where('ownerUid', '==', u.uid).limit(1).get();
+    if(qs.empty){ $('boot').innerHTML = '<div class="notice bad">No account is linked to this login.</div>'; return; }
+    C = qs.docs[0].id;
+    db.collection('cafes').doc(C).onSnapshot(s => { cafe = s.data(); paint(); $('boot').classList.add('hidden'); $('app').classList.remove('hidden'); });
+  }catch(e){ $('boot').innerHTML = `<div class="notice bad">${esc(e.message)}</div>`; }
+});
+
+function paint(){
+  $('cn').textContent = cafe.name; $('planName').textContent = PAYMENT.plan;
+  $('taxNote').textContent = PAYMENT.taxNote || '';
+  $('refund').textContent = PAYMENT.refundPolicy; $('help').innerHTML = contactHtml();
+  const st = cafeState(cafe), pend = pendingPayment(cafe), box = $('status');
+  let cls = 'notice', txt = '';
+  if(st.s === 'trial'){ cls = 'trial'; txt = `<b>Free trial: ${st.days} day${st.days === 1 ? '' : 's'} left.</b> Subscribe now so your orders never stop.`; }
+  else if(st.s === 'expired'){ cls = 'bad'; txt = st.ended ? `<b>Your subscription ended on ${fmtDate(st.end)}.</b> Renew for 1 year to start taking orders again.` : '<b>Your free trial has ended.</b> Subscribe for 1 year to start taking orders.'; }
+  else if(st.s === 'blocked'){ cls = 'bad'; txt = '<b>Your account is paused.</b> Please contact us.'; }
+  else if(st.s === 'active'){ cls = 'good'; txt = st.ends ? `<b>Subscription active till ${fmtDate(st.ends)}</b> (${st.days} day${st.days === 1 ? '' : 's'} left).` : '<b>Your account is approved.</b>'; }
+  box.className = 'st1 noprint notice ' + cls; box.innerHTML = txt;
+
+  // Show payment area unless active with more than 30 days left
+  const showPay = !(st.s === 'active' && st.days !== null && st.days > 30) && st.s !== 'blocked';
+  $('paySec').classList.toggle('hidden', !showPay); $('utrSec').classList.toggle('hidden', !showPay);
+  $('payTitle').textContent = st.s === 'active' ? 'Renew for 1 year' : 'Subscribe for 1 year';
+
+  const hasPay = !!(PAYMENT.upiId || PAYMENT.qrImage);
+  $('noPay').classList.toggle('hidden', hasPay); $('upiWrap').classList.toggle('hidden', !PAYMENT.upiId);
+  $('payee').textContent = PAYMENT.payeeName || '-'; $('upiId').textContent = PAYMENT.upiId;
+  $('upiBtn').href = PAYMENT.upiId ? upiLink(cafe) : '#';
+  if(!qrDone && showPay){
+    qrDone = true; const q = $('pq');
+    if(PAYMENT.qrImage) q.innerHTML = `<img src="${esc(PAYMENT.qrImage)}" alt="Payment QR">`;
+    else if(PAYMENT.upiId) new QRCode(q, {text: upiLink(cafe), width: 210, height: 210, correctLevel: QRCode.CorrectLevel.M});
+    else q.textContent = 'QR not available';
+  }
+
+  const pb = $('pendBox');
+  if(pend){ pb.classList.remove('hidden'); pb.innerHTML = `<b>Payment submitted</b><br>UTR ${esc(cafe.payment.utr)} on ${fmtDate(toDate(cafe.payment.submittedAt))}. Waiting for admin approval. You can correct the UTR below if it was wrong.`; }
+  else pb.classList.add('hidden');
+
+  const r = cafe.receipt;
+  $('rcSec').classList.toggle('hidden', !(r && st.s === 'active'));
+  if(r && st.s === 'active'){
+    $('rc').innerHTML = `<h2>SUBSCRIPTION RECEIPT</h2><table>
+      <tr><td>Receipt no.</td><td><b>${esc(r.no)}</b></td></tr>
+      <tr><td>Date</td><td>${fmtDate(toDate(r.issuedAt))}</td></tr>
+      <tr><td>Issued by</td><td>${esc(PAYMENT.businessName)}${PAYMENT.businessAddress ? '<br>' + esc(PAYMENT.businessAddress) : ''}${PAYMENT.gstin ? '<br>GSTIN: ' + esc(PAYMENT.gstin) : ''}</td></tr>
+      <tr><td>Issued to</td><td>${esc(cafe.name)}<br>@${esc(cafe.username || '')} · ${esc(cafe.phone || '')}</td></tr>
+      <tr><td>Plan</td><td>${esc(PAYMENT.plan)}</td></tr>
+      <tr><td>Valid from</td><td>${fmtDate(toDate(r.from))}</td></tr>
+      <tr><td>Valid till</td><td>${fmtDate(toDate(r.to))}</td></tr>
+      <tr><td>Payment mode</td><td>UPI${r.utr ? ' · UTR ' + esc(r.utr) : ''}</td></tr>
+      <tr class="tot"><td>Amount paid</td><td>₹${Number(r.amount).toLocaleString('en-IN')}</td></tr></table>
+      <p>This is a computer generated receipt and needs no signature.${PAYMENT.taxNote ? ' ' + esc(PAYMENT.taxNote) + '.' : ''} For a tax invoice, please contact us.</p>`;
+  }
+}
+
+$('copyUpi').onclick = () => { navigator.clipboard.writeText(PAYMENT.upiId); toast('UPI ID copied'); };
+$('uform').onsubmit = async e => {
+  e.preventDefault();
+  const m = $('umsg'), utr = $('utr').value.trim();
+  if(!/^[A-Za-z0-9]{8,30}$/.test(utr)){ m.className = 'err'; m.textContent = 'Please enter the UTR / transaction ID exactly as shown in your UPI app (letters and numbers only).'; return; }
+  try{
+    await db.collection('cafes').doc(C).update({payment: {utr, payerName: $('pn').value.trim(), amount: PAYMENT.price, submittedAt: now(), status: 'pending'}});
+    $('utr').value = ''; $('pn').value = ''; m.className = 'ok'; m.textContent = 'Thank you. Your payment details are submitted. The admin will approve your subscription soon.';
+  }catch(x){ m.className = 'err'; m.textContent = 'Could not submit. ' + x.message; }
+};
+</script>
+</body>
+</html>

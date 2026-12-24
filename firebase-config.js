@@ -16,3 +16,19 @@ const ADMIN_CONTACT = {
   email: "jainritik0021@gmail.com",
   text: "To continue after the trial, contact OrderFood:"
 };
+
+// ================= PAYMENT / SUBSCRIPTION =================
+// Fill upiId and payeeName. The QR on the subscription page is made from them.
+// (Or put your own QR image in this folder and set qrImage: "pay-qr.png")
+const PAYMENT = {
+  price: 3499,
+  plan: "OrderFood Yearly Subscription",
+  upiId: "jainritik0021@okicici",          // e.g. "yourname@okhdfcbank"   <-- FILL THIS
+  payeeName: "Ritik Jain",      // the name that appears in the UPI app, e.g. "Ritik Jain"   <-- FILL THIS
+  qrImage: "/image/pay-qr.jpg",        // optional, e.g. "pay-qr.png"
+  businessName: "OrderFood",
+  businessAddress: "Jaipur, Rajasthan",    // optional, shown on the receipt
+  gstin: "",              // optional, shown on the receipt only if you fill it
+  taxNote: "",            // optional, e.g. "Inclusive of GST" (only if true for you)
+  refundPolicy: "The subscription fee is for 1 year of access starting from the approval date. Once the subscription is approved, the fee is non-refundable, except where the law requires otherwise. If you face a problem with the service, please contact us within 7 days of payment and we will try to fix it."
+};

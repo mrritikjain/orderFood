@@ -54,7 +54,7 @@ details.imp summary{cursor:pointer;font-weight:700}
   <header class="top"><div class="in">
     <img id="logo" class="logo hidden" alt="">
     <div class="grow"><div class="nm" id="cname"></div><small><span id="badge"></span></small></div>
-    <button class="linkbtn" id="logout">Log out</button>
+    <a href="subscribe.html" style="color:#fff;font-weight:700;font-size:13px;margin-right:8px;text-decoration:none;background:rgba(255,255,255,.18);padding:6px 12px;border-radius:99px">Subscription</a><button class="linkbtn" id="logout">Log out</button>
   </div></header>
 
   <div class="wrap">
@@ -191,23 +191,32 @@ function begin(){
   });
 }
 
-/* header + trial banner */
+/* header + subscription banner */
 function paint(){
   $('cname').textContent = cafe.name; document.title = cafe.name + ' - Dashboard';
   if(cafe.logo){ $('logo').src = cafe.logo; $('logo').classList.remove('hidden'); } else $('logo').classList.add('hidden');
   $('accept').checked = cafe.accepting !== false;
-  const st = cafeState(cafe), b = $('banner'), badge = $('badge');
-  const label = {trial: `Free trial: ${st.days} day${st.days === 1 ? '' : 's'} left`, active: 'Approved', expired: 'Free trial ended', blocked: 'Paused by admin'}[st.s] || '';
-  badge.textContent = label;
+  const st = cafeState(cafe), b = $('banner'), badge = $('badge'), pend = pendingPayment(cafe);
+  const btn = label => `<a class="btn accent sm" href="subscribe.html" style="margin-top:10px">${label}</a>`;
+  const pendNote = pend ? '<br><b style="display:inline">Payment submitted. Waiting for admin approval.</b>' : '';
+  badge.textContent = {
+    trial: `Free trial: ${st.days} day${st.days === 1 ? '' : 's'} left`,
+    active: st.ends ? 'Subscribed till ' + fmtDate(st.ends) : 'Approved',
+    expired: st.ended ? 'Subscription ended' : 'Free trial ended',
+    blocked: 'Paused by admin'
+  }[st.s] || '';
   if(st.s === 'trial'){
     b.className = 'notice trial';
-    b.innerHTML = `<b>Your free trial: ${st.days} day${st.days === 1 ? '' : 's'} left</b>Everything works normally during the trial. When it ends, the admin has to approve your cafe before customers can keep ordering. ${contactHtml()}`;
+    b.innerHTML = `<b>Free trial: ${st.days} day${st.days === 1 ? '' : 's'} left</b>Everything works normally during the trial. Subscribe for 1 year at ${PRICE_TXT} to keep taking orders after it ends.${pendNote}<br>${btn('Subscribe for 1 year · ' + PRICE_TXT)}`;
   }else if(st.s === 'expired'){
     b.className = 'notice bad';
-    b.innerHTML = `<b>Your free trial has ended</b>Customers cannot place orders until the admin approves your cafe. Your menu and settings are safe. ${contactHtml()}`;
+    b.innerHTML = `<b>${st.ended ? 'Your subscription has ended' : 'Your free trial has ended'}</b>Customers cannot place orders right now. ${st.ended ? 'Renew' : 'Subscribe'} for 1 year at ${PRICE_TXT}. Your menu and settings are safe.${pendNote}<br>${btn((st.ended ? 'Renew' : 'Subscribe') + ' for 1 year · ' + PRICE_TXT)}`;
   }else if(st.s === 'blocked'){
     b.className = 'notice bad';
-    b.innerHTML = `<b>Your cafe is paused</b>Customers cannot place orders right now. ${contactHtml()}`;
+    b.innerHTML = `<b>Your account is paused</b>Customers cannot place orders right now. ${contactHtml()}`;
+  }else if(st.s === 'active' && st.days !== null && st.days <= 30){
+    b.className = 'notice trial';
+    b.innerHTML = `<b>Your subscription ends in ${st.days} day${st.days === 1 ? '' : 's'}</b>Renew for 1 year at ${PRICE_TXT} so orders do not stop.${pendNote}<br>${btn('Renew for 1 year · ' + PRICE_TXT)}`;
   }else{ b.className = 'hidden'; }
 }
 

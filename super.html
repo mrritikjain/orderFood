@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Admin - All cafes</title>
+<title>Admin - Approvals</title>
 <link rel="stylesheet" href="style.css">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -26,8 +26,12 @@
 .cf .h{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .cf .n{font-weight:800;font-size:17px}
 .cf .m{color:var(--mut);font-size:13px;margin-top:2px}
-.cf .a{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.cf .a{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.pay{background:#e1f4ea;color:var(--ok);border-radius:10px;padding:8px 12px;margin-top:10px;font-size:13px}
+.pay.none{background:var(--bg);color:var(--mut)}
 .lg{width:40px;height:40px;border-radius:12px;object-fit:cover;background:var(--soft);flex:none}
+details.more summary{cursor:pointer;font-size:13px;color:var(--mut);font-weight:600;padding:6px 4px}
+details.more .a2{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .empty{color:var(--mut);text-align:center;padding:30px}
 </style>
 </head>
@@ -36,24 +40,33 @@
 
 <div id="app" class="hidden">
   <header class="top"><div class="in">
-    <div class="grow"><div class="nm">OrderFood admin</div><small>Approve cafes after their free trial</small></div>
+    <div class="grow"><div class="nm">OrderFood admin</div><small>Approve cafes and hotels after payment</small></div>
     <button class="linkbtn" id="logout">Log out</button>
   </div></header>
   <div class="wrap">
     <div class="tiles">
-      <div><b id="tAll">0</b><span>all cafes</span></div>
+      <div><b id="tAll">0</b><span>all users</span></div>
       <div><b id="tTrial">0</b><span>on free trial</span></div>
-      <div class="need"><b id="tExp">0</b><span>waiting for approval</span></div>
-      <div><b id="tAct">0</b><span>approved</span></div>
-      <div><b id="tBlk">0</b><span>paused</span></div>
+      <div class="need"><b id="tExp">0</b><span>need approval</span></div>
+      <div><b id="tAct">0</b><span>subscribed</span></div>
     </div>
     <div class="bar2">
-      <input id="q" type="search" placeholder="Search cafe, username or phone" aria-label="Search cafes">
+      <input id="q" type="search" placeholder="Search name, username or phone" aria-label="Search users">
       <div class="fl" id="fl">
-        <button data-f="all" class="on">All</button><button data-f="expired">Needs approval</button><button data-f="trial">Trial</button><button data-f="active">Approved</button><button data-f="blocked">Paused</button>
+        <button data-f="all" class="on">All</button><button data-f="need">Need approval</button><button data-f="trial">Trial</button><button data-f="active">Subscribed</button><button data-f="blocked">Paused</button>
       </div>
     </div>
     <div id="list"></div>
+
+    <details class="card" style="margin-top:20px">
+      <summary style="cursor:pointer;font-weight:700">Admin password (optional)</summary>
+      <form id="pwform">
+        <p class="hint" style="margin-top:8px">Set a password once, then you can log in with username <b>admin</b> and this password, without Google.</p>
+        <label for="apw">New password</label><input id="apw" type="password" minlength="8" autocomplete="new-password" required>
+        <div id="pwmsg" class="hidden"></div>
+        <button class="btn ghost" style="margin-top:12px">Save password</button>
+      </form>
+    </details>
   </div>
 </div>
 
@@ -67,6 +80,15 @@ auth.onAuthStateChanged(u => {
   }, e => { $('list').innerHTML = `<div class="err">${esc(e.message)}</div>`; });
 });
 $('logout').onclick = () => auth.signOut().then(() => location.replace('index.html'));
+$('pwform').onsubmit = async e => {
+  e.preventDefault();
+  const m = $('pwmsg'), u = auth.currentUser, pw = $('apw').value;
+  try{
+    try{ await u.linkWithCredential(firebase.auth.EmailAuthProvider.credential(u.email, pw)); }
+    catch(x){ if(x.code === 'auth/provider-already-linked') await u.updatePassword(pw); else throw x; }
+    $('apw').value = ''; m.className = 'ok'; m.textContent = 'Done. Now you can log in with username admin and this password.';
+  }catch(x){ m.className = 'err'; m.textContent = authError(x); }
+};
 $('q').oninput = e => { term = e.target.value.trim().toLowerCase(); render(); };
 $('fl').onclick = e => {
   const b = e.target.closest('button'); if(!b) return;
@@ -75,41 +97,60 @@ $('fl').onclick = e => {
   render();
 };
 
-const fmt = d => d ? d.toLocaleDateString([], {day: 'numeric', month: 'short', year: 'numeric'}) : '-';
+const needs = c => c.st.s === 'expired' || pendingPayment(c);
 function render(){
-  const withState = cafes.map(c => ({...c, st: cafeState(c)}));
-  const cnt = s => withState.filter(c => c.st.s === s).length;
-  $('tAll').textContent = cafes.length; $('tTrial').textContent = cnt('trial'); $('tExp').textContent = cnt('expired');
-  $('tAct').textContent = cnt('active'); $('tBlk').textContent = cnt('blocked');
+  const all = cafes.map(c => ({...c, st: cafeState(c)}));
+  const cnt = s => all.filter(c => c.st.s === s).length;
+  $('tAll').textContent = all.length; $('tTrial').textContent = cnt('trial');
+  $('tExp').textContent = all.filter(c => c.st.s !== 'blocked' && needs(c)).length; $('tAct').textContent = cnt('active');
 
-  let list = withState.filter(c => (filter === 'all' || c.st.s === filter) &&
+  const list = all.filter(c => (filter === 'all' || (filter === 'need' ? c.st.s !== 'blocked' && needs(c) : c.st.s === filter)) &&
     (!term || [c.name, c.username, c.phone].some(v => (v || '').toLowerCase().includes(term))));
-  list.sort((a, b) => (b.st.s === 'expired') - (a.st.s === 'expired'));
+  list.sort((a, b) => (needs(b) && b.st.s !== 'blocked') - (needs(a) && a.st.s !== 'blocked'));
+
   $('list').innerHTML = list.map(c => {
-    const s = c.st, label = {trial: `Trial: ${s.days} day${s.days === 1 ? '' : 's'} left`, active: 'Approved', expired: 'Trial ended', blocked: 'Paused'}[s.s];
-    const base = baseUrl() + 'menu.html?c=' + c.id;
-    return `<div class="cf ${s.s === 'expired' ? 'need' : ''}">
+    const s = c.st, pend = pendingPayment(c), hot = needs(c) && s.s !== 'blocked';
+    const label = {trial: `Trial: ${s.days} day${s.days === 1 ? '' : 's'} left`, active: s.ends ? 'Subscribed' : 'Approved', expired: s.ended ? 'Subscription ended' : 'Trial expired', blocked: 'Paused'}[s.s];
+    const when = s.s === 'active' && s.ends ? `Subscription till ${fmtDate(s.ends)}` : `Trial ${s.s === 'trial' ? 'ends' : 'ended'} ${fmtDate(toDate(c.trialEnds))}`;
+    const payBox = pend ? `<div class="pay"><b>Payment submitted</b> · UTR <b>${esc(c.payment.utr)}</b>${c.payment.payerName ? ' · ' + esc(c.payment.payerName) : ''} · ${fmtDate(toDate(c.payment.submittedAt))} · ${PRICE_TXT}<br>Check this UTR in your bank / UPI app before approving.</div>`
+      : (hot ? '<div class="pay none">No payment submitted yet.</div>' : '');
+    const approveLabel = s.s === 'active' ? `Renew +1 year` : `Approve for 1 year`;
+    return `<div class="cf ${hot ? 'need' : ''}">
       <div class="h"><div style="display:flex;gap:12px;align-items:center;min-width:0">
         ${c.logo ? `<img class="lg" src="${esc(c.logo)}" alt="">` : `<div class="lg" style="display:grid;place-items:center;font-weight:800">${esc((c.name || '?')[0].toUpperCase())}</div>`}
-        <div style="min-width:0"><div class="n">${esc(c.name)}</div><div class="m">@${esc(c.username || '-')} · ${esc(c.phone || 'no phone')} · ${c.tables || 0} tables${(c.rooms || []).length ? ' · ' + c.rooms.length + ' rooms' : ''}${c.type === 'hotel' ? ' · Hotel' : ''}</div></div></div>
+        <div style="min-width:0"><div class="n">${esc(c.name)}</div><div class="m">@${esc(c.username || '-')} · ${esc(c.phone || 'no phone')}${c.type === 'hotel' ? ' · Hotel' : ''}</div></div></div>
         <span class="badge ${s.s}">${label}</span></div>
-      <div class="m" style="margin-top:8px">Joined ${fmt(toDate(c.createdAt))} · Trial ends ${fmt(toDate(c.trialEnds))}</div>
+      <div class="m" style="margin-top:8px">Joined ${fmtDate(toDate(c.createdAt))} · ${when}</div>
+      ${payBox}
       <div class="a">
-        ${c.approved ? `<button class="btn ghost sm" data-id="${c.id}" data-act="unapprove">Remove approval</button>` : `<button class="btn sm" data-id="${c.id}" data-act="approve">Approve</button>`}
+        <button class="btn ${hot ? 'accent' : ''}" data-id="${c.id}" data-act="approve">${approveLabel}</button>
+        ${c.approved ? `<button class="btn ghost sm" data-id="${c.id}" data-act="unapprove">Remove approval</button>` : ''}
+      </div>
+      <details class="more"><summary>More</summary><div class="a2">
         <button class="btn ghost sm" data-id="${c.id}" data-act="extend">+${TRIAL_DAYS} days trial</button>
         ${c.blocked ? `<button class="btn ghost sm" data-id="${c.id}" data-act="unblock">Unpause</button>` : `<button class="btn danger sm" data-id="${c.id}" data-act="block">Pause</button>`}
-        <a class="btn ghost sm" href="${esc(base)}" target="_blank" rel="noopener">Open menu</a>
+        <a class="btn ghost sm" href="${esc(baseUrl() + 'menu.html?c=' + c.id)}" target="_blank" rel="noopener">Open menu</a>
         <button class="btn danger sm" data-id="${c.id}" data-act="delete">Delete</button>
-      </div></div>`;
-  }).join('') || '<div class="empty">No cafes here yet.</div>';
+      </div></details></div>`;
+  }).join('') || '<div class="empty">No users here yet.</div>';
 }
 
 $('list').onclick = async e => {
   const b = e.target.closest('button[data-act]'); if(!b) return;
   const id = b.dataset.id, act = b.dataset.act, c = cafes.find(x => x.id === id), ref = db.collection('cafes').doc(id);
   try{
-    if(act === 'approve'){ await ref.update({approved: true, blocked: false, approvedAt: now()}); toast('Approved: ' + c.name); }
-    else if(act === 'unapprove'){ await ref.update({approved: false}); toast('Approval removed'); }
+    if(act === 'approve'){
+      const st = cafeState(c), cur = toDate(c.subscriptionEnds);
+      const from = (c.approved && cur && cur > new Date()) ? cur : new Date(), ends = new Date(from.getTime() + 365 * DAY);
+      if(!confirm(`Approve ${c.name} for 1 year?\nSubscription will run till ${fmtDate(ends)}.` + (pendingPayment(c) ? `\nUTR: ${c.payment.utr}` : '\nNo payment has been submitted yet.'))) return;
+      const d = new Date(), pad = n => String(n).padStart(2, '0');
+      await ref.update({
+        approved: true, blocked: false, approvedAt: now(), subscriptionEnds: ts(ends),
+        receipt: {no: `OF-${id.toUpperCase()}-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`, utr: (c.payment && c.payment.utr) || '', amount: PAYMENT.price, from: ts(from), to: ts(ends), issuedAt: ts(d)}
+      });
+      toast('Approved: ' + c.name);
+    }
+    else if(act === 'unapprove'){ if(!confirm('Remove approval for ' + c.name + '? Ordering will stop.')) return; await ref.update({approved: false}); toast('Approval removed'); }
     else if(act === 'extend'){
       const end = toDate(c.trialEnds), from = Math.max(Date.now(), end ? end.getTime() : 0);
       await ref.update({trialEnds: ts(new Date(from + TRIAL_DAYS * DAY))}); toast('Trial extended');

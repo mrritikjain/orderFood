@@ -3,15 +3,16 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     function signedIn() { return request.auth != null; }
-    // The main admin is the account admin@orderfood.app (username "admin").
-    // Create that account yourself in Firebase console BEFORE opening the site to others.
-    function isSuper() { return signedIn() && request.auth.token.email == 'admin@orderfood.app'; }
+    // The main admin is the verified Google account thomesjaijai012@gmail.com.
+    // email_verified must be true, so nobody can pose as admin by registering this address with a password.
+    function isSuper() { return signedIn() && request.auth.token.email == 'jainritik0021@gmail.com' && request.auth.token.email_verified == true; }
     function cafeData(id) { return get(/databases/$(database)/documents/cafes/$(id)).data; }
     function isOwner(id) { return signedIn() && cafeData(id).ownerUid == request.auth.uid; }
     // customers may order only while the cafe is on trial or approved, not paused, and accepting orders
+    function paid(c) { return c.approved == true && c.get('subscriptionEnds', timestamp.date(2100, 1, 1)) > request.time; }
     function live(id) {
       let c = cafeData(id);
-      return c.blocked != true && c.accepting != false && (c.approved == true || request.time < c.trialEnds);
+      return c.blocked != true && c.accepting != false && (paid(c) || request.time < c.trialEnds);
     }
 
     match /cafes/{cafeId} {
@@ -28,7 +29,7 @@ service cloud.firestore {
       allow update: if isSuper()
         || (signedIn() && resource.data.ownerUid == request.auth.uid
             && request.resource.data.diff(resource.data).affectedKeys()
-               .hasOnly(['name', 'tables', 'rooms', 'phone', 'logo', 'color', 'accepting'])
+               .hasOnly(['name', 'tables', 'rooms', 'phone', 'logo', 'color', 'accepting', 'payment'])
             && (!('rooms' in request.resource.data) || request.resource.data.rooms.size() <= 500));
 
       allow delete: if isSuper();
